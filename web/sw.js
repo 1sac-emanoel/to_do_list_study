@@ -1,0 +1,40 @@
+// Service worker: guarda os arquivos do app para abrir sem internet.
+// Dados do estudo ficam no aparelho (localStorage); a API nunca é guardada em cache.
+const CACHE = 'studyquest-v1';
+const FILES = [
+  './', 'index.html', 'manifest.webmanifest', 'rules.json', 'css/styles.css',
+  'js/main.js', 'js/state.js', 'js/sync.js', 'js/engine.js', 'js/dom.js', 'js/icons.js',
+  'js/views/home.js', 'js/views/tasks.js', 'js/views/trail.js', 'js/views/progress.js',
+  'js/views/profile.js', 'js/views/parts.js', 'js/views/celebrate.js', 'js/views/onboarding.js',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+
+// Rede primeiro (pega atualizações quando online), cache como reserva offline.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;
+  event.respondWith(
+    fetch(req)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match('index.html'))),
+  );
+});

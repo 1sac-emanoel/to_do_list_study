@@ -1,0 +1,141 @@
+// Ponto de entrada: carrega o estado, desenha a tela da rota atual e mantém o relógio.
+import * as st from './state.js';
+import { syncNow, scheduleSync } from './sync.js';
+import { clear } from './dom.js';
+import { fmtHMS, dateKey } from './engine.js';
+import * as home from './views/home.js';
+import * as tasks from './views/tasks.js';
+import * as trail from './views/trail.js';
+import * as progress from './views/progress.js';
+import * as profile from './views/profile.js';
+import { openOnboarding } from './views/onboarding.js';
+
+const ROUTES = { inicio: home, tarefas: tasks, trilha: trail, progresso: progress, perfil: profile };
+const THEME_COLORS = { violeta: '#5B21B6', orquidea: '#86198F', crepusculo: '#120D2B', nebulosa: '#4338CA' };
+
+let shown = null;
+let lastDay = null;
+let wakeLock = null;
+
+const routeName = () => {
+  const name = location.hash.replace(/^#\//, '');
+  return ROUTES[name] ? name : 'inicio';
+};
+
+// ---------------------------------------------------------------- aparência
+function applyAppearance() {
+  const { profile: p, timer } = st.getState();
+  const d = st.derived();
+  const body = document.body;
+  body.dataset.palette = p.equipped.palette;
+  body.dataset.bg = p.equipped.background;
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[p.equipped.palette] || '#5B21B6');
+
+  const chip = document.getElementById('level-chip');
+  chip.textContent = '';
+  chip.append(`Nv ${d.level.level}`, Object.assign(document.createElement('span'), { textContent: ` · 🔥 ${d.streak.current}` }));
+  chip.setAttribute('aria-label', `Nível ${d.level.level}, ofensiva de ${d.streak.current} dias. Abrir trilha.`);
+
+  document.querySelectorAll('.tabbar a').forEach((a) => {
+    if (a.getAttribute('href') === `#/${shown}`) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  document.body.classList.toggle('timer-on', timer.status !== 'idle');
+}
+
+// ---------------------------------------------------------------- desenho
+function render() {
+  const name = routeName();
+  const entering = name !== shown;
+  const view = document.getElementById('view');
+  const y = window.scrollY;
+  clear(view);
+  shown = name;
+  ROUTES[name].render(view, { entering });
+  applyAppearance();
+  if (entering && name !== 'trilha') window.scrollTo(0, 0);
+  else if (!entering) window.scrollTo(0, y);
+  if (entering) view.focus({ preventScroll: true });
+}
+
+// Não redesenhar no meio de um clique/toque: o botão sumiria e o clique se perderia.
+let pointerDown = false;
+let dirty = false;
+let timeoutId = null;
+const flush = () => { dirty = false; render(); };
+function requestRender() {
+  if (pointerDown) { dirty = true; return; }
+  clearTimeout(timeoutId);
+  timeoutId = setTimeout(flush, 0);
+}
+window.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+const released = () => {
+  pointerDown = false;
+  if (dirty) setTimeout(flush, 60);
+};
+window.addEventListener('pointerup', released, true);
+window.addEventListener('pointercancel', released, true);
+
+// ---------------------------------------------------------------- relógio
+function tick() {
+  const tm = st.getState().timer;
+  if (shown === 'inicio') home.tick();
+  document.title = tm.status === 'idle' ? 'StudyQuest' : `${fmtHMS(st.timerElapsedMs() / 1000)}${tm.status === 'paused' ? ' ⏸' : ''} · StudyQuest`;
+  const day = dateKey(Date.now());
+  if (lastDay && day !== lastDay) render(); // virou o dia: ofensiva, meta e calendário mudam
+  lastDay = day;
+}
+
+async function syncWakeLock() {
+  const running = st.getState().timer.status === 'running';
+  try {
+    if (running && !wakeLock && 'wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } else if (!running && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch { /* o navegador pode negar; o cronômetro funciona do mesmo jeito */ }
+}
+
+// ---------------------------------------------------------------- início
+async function boot() {
+  await st.init();
+  lastDay = dateKey(Date.now());
+
+  let lastUpdated = st.getState().updatedAt;
+  st.subscribe(() => {
+    requestRender();
+    syncWakeLock();
+    const u = st.getState().updatedAt;
+    if (u !== lastUpdated) { lastUpdated = u; scheduleSync(); }
+  });
+  window.addEventListener('hashchange', requestRender);
+  window.addEventListener('studyquest:rerender', requestRender);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { tick(); syncWakeLock(); scheduleSync(500); }
+  });
+  window.addEventListener('online', () => scheduleSync(500));
+
+  render();
+  setInterval(tick, 250);
+  syncWakeLock();
+
+  if (!st.getState().profile.onboarded) {
+    // Um aparelho novo pode já ter perfil no servidor: tenta sincronizar antes de perguntar tudo de novo.
+    await Promise.race([syncNow({ quiet: true }), new Promise((r) => setTimeout(r, 1500))]);
+    if (!st.getState().profile.onboarded) openOnboarding(() => { location.hash = '#/inicio'; });
+  } else {
+    syncNow({ quiet: true });
+  }
+
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.Capacitor) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+
+boot().catch((err) => {
+  const view = document.getElementById('view');
+  view.textContent = `Não foi possível iniciar o app: ${err.message}`;
+});
