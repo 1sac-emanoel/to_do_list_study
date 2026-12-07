@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "maxLevel": 50,
+  "defaults": {
+    "dailyGoalMin": 120,
+    "minStreakMin": 15,
+    "hoursPerLevel": 1
+  },
+  "themes": [
+    { "id": "matematica", "name": "Matemática", "icon": "➗", "color": "#7C3AED" },
+    { "id": "portugues", "name": "Português e Redação", "icon": "✍️", "color": "#DB2777" },
+    { "id": "idiomas", "name": "Idiomas", "icon": "🌎", "color": "#0EA5E9" },
+    { "id": "ciencias", "name": "Ciências da Natureza", "icon": "🔬", "color": "#14B8A6" },
+    { "id": "humanas", "name": "Humanas", "icon": "🏛️", "color": "#F59E0B" },
+    { "id": "programacao", "name": "Programação", "icon": "💻", "color": "#4F46E5" },
+    { "id": "concursos", "name": "Concursos e Vestibular", "icon": "🎯", "color": "#EF4444" },
+    { "id": "leitura", "name": "Leitura e Resumos", "icon": "📖", "color": "#65A30D" }
+  ],
+  "titles": [
+    { "fromLevel": 1, "name": "Iniciante" },
+    { "fromLevel": 3, "name": "Curioso" },
+    { "fromLevel": 5, "name": "Estudioso" },
+    { "fromLevel": 8, "name": "Dedicado" },
+    { "fromLevel": 12, "name": "Veterano" },
+    { "fromLevel": 18, "name": "Mestre" },
+    { "fromLevel": 25, "name": "Sábio" },
+    { "fromLevel": 35, "name": "Lenda" }
+  ],
+  "rewardKinds": {
+    "palette": "Cores do app",
+    "frame": "Molduras do avatar",
+    "background": "Fundos do cabeçalho",
+    "sticker": "Adesivos"
+  },
+  "rewards": [
+    { "id": "violeta", "kind": "palette", "name": "Violeta", "level": 1, "icon": "🟣" },
+    { "id": "orquidea", "kind": "palette", "name": "Orquídea", "level": 5, "icon": "🪻" },
+    { "id": "crepusculo", "kind": "palette", "name": "Crepúsculo (escuro)", "level": 10, "icon": "🌙" },
+    { "id": "nebulosa", "kind": "palette", "name": "Nebulosa", "level": 20, "icon": "🔮" },
+
+    { "id": "nenhuma", "kind": "frame", "name": "Sem moldura", "level": 1, "icon": "⚪" },
+    { "id": "anel-lilas", "kind": "frame", "name": "Anel lilás", "level": 3, "icon": "💜" },
+    { "id": "dourada", "kind": "frame", "name": "Moldura dourada", "level": 7, "icon": "🥇" },
+    { "id": "arco-iris", "kind": "frame", "name": "Arco-íris", "level": 13, "icon": "🌈" },
+    { "id": "cristal", "kind": "frame", "name": "Cristal", "level": 22, "icon": "💠" },
+
+    { "id": "liso", "kind": "background", "name": "Liso", "level": 1, "icon": "🟪" },
+    { "id": "aurora", "kind": "background", "name": "Aurora", "level": 4, "icon": "🌌" },
+    { "id": "estrelas", "kind": "background", "name": "Céu estrelado", "level": 8, "icon": "✨" },
+    { "id": "ondas", "kind": "background", "name": "Ondas", "level": 14, "icon": "🌊" },
+    { "id": "galaxia", "kind": "background", "name": "Galáxia", "level": 24, "icon": "🪐" },
+
+    { "id": "nenhum", "kind": "sticker", "name": "Sem adesivo", "level": 1, "icon": "∅" },
+    { "id": "livro", "kind": "sticker", "name": "Livro", "level": 2, "icon": "📚" },
+    { "id": "coruja", "kind": "sticker", "name": "Coruja", "level": 6, "icon": "🦉" },
+    { "id": "foguete", "kind": "sticker", "name": "Foguete", "level": 9, "icon": "🚀" },
+    { "id": "gato", "kind": "sticker", "name": "Gato estudioso", "level": 11, "icon": "🐱" },
+    { "id": "cerebro", "kind": "sticker", "name": "Cérebro", "level": 15, "icon": "🧠" },
+    { "id": "raio", "kind": "sticker", "name": "Raio", "level": 17, "icon": "⚡" },
+    { "id": "dragao", "kind": "sticker", "name": "Dragão", "level": 19, "icon": "🐉" },
+    { "id": "coroa", "kind": "sticker", "name": "Coroa", "level": 26, "icon": "👑" },
+    { "id": "trofeu", "kind": "sticker", "name": "Troféu", "level": 30, "icon": "🏆" },
+    { "id": "diamante", "kind": "sticker", "name": "Diamante", "level": 35, "icon": "💎" },
+    { "id": "unicornio", "kind": "sticker", "name": "Unicórnio", "level": 40, "icon": "🦄" },
+    { "id": "saturno", "kind": "sticker", "name": "Saturno", "level": 45, "icon": "🪐" },
+    { "id": "sol", "kind": "sticker", "name": "Sol", "level": 50, "icon": "☀️" }
+  ]
+}
