@@ -3,14 +3,9 @@ import { h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import * as st from '../state.js';
 import { syncNow, testServer, getSyncStatus, onSyncStatus } from '../sync.js';
-import { avatarEl, sectionTitle } from './parts.js';
+import { MODES, MODE_LABEL, getMode, setMode } from '../mode.js';
+import { avatarEl, rewardVisual, sectionTitle } from './parts.js';
 
-const SWATCH = {
-  violeta: ['#7C3AED', '#C4B5FD'],
-  orquidea: ['#C026D3', '#F0ABFC'],
-  crepusculo: ['#1E1745', '#8B5CF6'],
-  nebulosa: ['#6366F1', '#A5B4FC'],
-};
 const STEPS = [0.5, 1, 2];
 
 let statusEl = null;
@@ -54,7 +49,7 @@ function themesCard() {
           if (themes.length === 0) { toast('Mantenha pelo menos um tema.'); return; }
           st.setProfile({ themes });
         },
-      }, h('span', { class: 'theme-emoji', 'aria-hidden': 'true' }, th.icon), h('span', {}, th.name));
+      }, h('span', { class: 'theme-ico', 'aria-hidden': 'true' }, icon(th.icon, 20)), h('span', {}, th.name));
     })));
 }
 
@@ -67,7 +62,7 @@ function goalsCard() {
       class: 'input', type: 'number', inputmode: 'numeric', min: 5, max: 1440, step: 5, value: p.dailyGoalMin,
       onChange: (e) => st.setProfile({ dailyGoalMin: num(e.target.value, 5, 1440, p.dailyGoalMin) }),
     })),
-    field('Mínimo para manter a ofensiva (min)', 'Quanto estudar no dia para a 🔥 contar.', h('input', {
+    field('Mínimo para manter a ofensiva (min)', 'Quanto estudar no dia para a ofensiva contar.', h('input', {
       class: 'input', type: 'number', inputmode: 'numeric', min: 1, max: 600, step: 1, value: p.minStreakMin,
       onChange: (e) => st.setProfile({ minStreakMin: num(e.target.value, 1, 600, p.minStreakMin) }),
     })),
@@ -79,25 +74,36 @@ function goalsCard() {
       h('small', { class: 'muted' }, 'Nível 2 = 1 passo, nível 3 = 3 passos, nível 4 = 6 passos… Mudar isso recalcula seu nível atual.')));
 }
 
+function appearanceCard() {
+  const mode = getMode();
+  return h('section', { class: 'card' },
+    sectionTitle('Aparência'),
+    h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Modo de cor' }, ...MODES.map((m) => h('button', {
+      type: 'button', role: 'radio', 'aria-checked': mode === m, class: `seg${mode === m ? ' on' : ''}`,
+      onClick: () => setMode(m),
+    }, icon(m === 'auto' ? 'monitor' : m === 'claro' ? 'sun' : 'moon', 16), MODE_LABEL[m]))),
+    h('p', { class: 'muted small' }, 'Automático segue o modo do seu aparelho. Esta escolha vale só neste aparelho.'));
+}
+
 function decorCard(d) {
   const rules = st.getRules();
-  const eq = st.getState().profile.equipped;
+  const eq = st.effectiveEquipped(d.level.level);
   return h('section', { class: 'card' },
-    sectionTitle('Prêmios e decoração', h('span', { class: 'muted small' }, 'desbloqueie subindo de nível')),
+    sectionTitle('Prêmios e decoração', h('span', { class: 'muted small' }, 'ganhe subindo de nível')),
     ...Object.entries(rules.rewardKinds).map(([kind, kindName]) => h('div', { class: 'decor-group' },
       h('h3', {}, kindName),
       h('div', { class: 'decor-grid' }, ...st.rewardsOfKind(kind).map((r) => {
         const unlocked = st.isUnlocked(r, d.level.level);
         const on = eq[kind] === r.id;
-        const face = kind === 'palette'
-          ? h('span', { class: 'swatch', style: { background: `linear-gradient(135deg, ${SWATCH[r.id][0]} 50%, ${SWATCH[r.id][1]} 50%)` } })
-          : h('span', { class: 'decor-icon' }, r.icon);
+        const zone = r.zone ? rules.zones.find((z) => z.id === r.zone) : null;
         return h('button', {
-          type: 'button', class: `decor${on ? ' on' : ''}${unlocked ? '' : ' locked'}`,
+          type: 'button', class: `decor decor-${kind}${on ? ' on' : ''}${unlocked ? '' : ' locked'}`,
           'aria-pressed': on, disabled: !unlocked,
           'aria-label': unlocked ? `${r.name}${on ? ' (em uso)' : ''}` : `${r.name}, bloqueado até o nível ${r.level}`,
           onClick: () => { st.equip(kind, r.id); toast(`${r.name} equipado!`); },
-        }, face, h('span', { class: 'decor-name' }, r.name), unlocked ? null : h('span', { class: 'decor-lock' }, `🔒 Nv ${r.level}`));
+        }, rewardVisual(r, 40), h('span', { class: 'decor-name' }, r.name),
+        zone && !unlocked ? h('span', { class: 'decor-zone' }, zone.name) : null,
+        unlocked ? null : h('span', { class: 'decor-lock' }, icon('lock', 13), `Nv ${r.level}`));
       })))));
 }
 
@@ -181,6 +187,6 @@ function dataCard() {
 export function render(root) {
   const d = st.derived();
   root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Perfil')),
-    identityCard(d), themesCard(), goalsCard(), decorCard(d), syncCard(), dataCard(),
-    h('p', { class: 'muted small center' }, 'StudyQuest 1.0 · feito para estudar sem pressão 💜'));
+    identityCard(d), themesCard(), goalsCard(), appearanceCard(), decorCard(d), syncCard(), dataCard(),
+    h('p', { class: 'muted small center' }, 'StudyQuest 2.0 · feito para estudar sem pressão'));
 }

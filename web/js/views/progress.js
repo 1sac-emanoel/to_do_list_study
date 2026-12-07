@@ -2,6 +2,7 @@
 import { h, s } from '../dom.js';
 import { addDays, weekdayMon0, fmtHM, fmtHours } from '../engine.js';
 import * as st from '../state.js';
+import { icon } from '../icons.js';
 import { bar, empty, sectionTitle } from './parts.js';
 
 const R = 64;
@@ -28,7 +29,7 @@ function indexCard(d) {
       h('div', { class: 'grow' },
         h('p', { class: 'index-label' }, d.index.label),
         h('p', { class: `trend ${trend > 0 ? 'up' : trend < 0 ? 'down' : ''}` },
-          trend === 0 ? 'Igual à semana anterior' : `${trend > 0 ? '▲' : '▼'} ${Math.abs(trend)} pt vs. semana anterior`))),
+          trend === 0 ? 'Igual à semana anterior' : [icon(trend > 0 ? 'arrowUp' : 'arrowDown', 15), `${Math.abs(trend)} pt vs. semana anterior`]))),
     row('Constância', `${days}/7 dias`, parts.consistency),
     row('Meta diária', `${Math.round(parts.goal * 100)}%`, parts.goal),
     row('Tarefas', parts.tasks === null ? 'sem tarefas no período' : `${Math.round(parts.tasks * 100)}%`, parts.tasks === null ? 0 : parts.tasks),
@@ -60,8 +61,8 @@ function streakCard(d) {
   return h('section', { class: 'card' },
     sectionTitle('Ofensiva'),
     h('div', { class: 'streak-row' },
-      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, '🔥 ', d.streak.current), h('span', { class: 'muted small' }, 'dias seguidos')),
-      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, '🏅 ', d.streak.best), h('span', { class: 'muted small' }, 'melhor sequência'))),
+      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, icon('flame', 20), d.streak.current), h('span', { class: 'muted small' }, 'dias seguidos')),
+      h('div', { class: 'stat' }, h('span', { class: 'stat-num' }, icon('medal', 20), d.streak.best), h('span', { class: 'muted small' }, 'melhor sequência'))),
     h('p', { class: 'muted small' }, `Um dia conta quando você estuda pelo menos ${st.getState().profile.minStreakMin} min.`),
     h('div', { class: 'heat-head', 'aria-hidden': 'true' }, ...['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map((x) => h('span', {}, x))),
     h('div', { class: 'heat-grid' }, ...cells),
@@ -103,11 +104,11 @@ function themesCard() {
   return h('section', { class: 'card' },
     sectionTitle('Horas por tema', h('span', { class: 'muted small' }, 'desde o início')),
     rows.length === 0
-      ? empty('📊', 'Ainda sem dados', 'Estude com o cronômetro para ver a distribuição por tema.')
+      ? empty('chart', 'Ainda sem dados', 'Estude com o cronômetro para ver a distribuição por tema.')
       : h('div', { class: 'theme-bars' }, ...rows.map(([id, sec]) => {
         const th = st.themeById(id);
         return h('div', { class: 'tbar', style: { '--c': th ? th.color : '#8b83b5' } },
-          h('div', { class: 'tbar-top' }, h('span', {}, th ? `${th.icon} ${th.name}` : '📌 Sem tema'), h('strong', {}, fmtHM(sec))),
+          h('div', { class: 'tbar-top' }, h('span', { class: 'tbar-name' }, icon(th ? th.icon : 'pin', 15), th ? th.name : 'Sem tema'), h('strong', {}, fmtHM(sec))),
           h('div', { class: 'bar' }, h('div', { class: 'bar-fill', style: { width: `${(sec / max) * 100}%` } })));
       })));
 }

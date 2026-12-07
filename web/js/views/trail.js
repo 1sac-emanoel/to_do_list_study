@@ -1,48 +1,150 @@
-// Trilha de níveis (estilo mapa de jogo): uma estrada em zigue-zague que sobe até o nível máximo.
+// Trilha de níveis: um mapa em pixel art que muda a cada 5 níveis (floresta, academia, rio, montanha…).
+// Quanto mais alta a região, mais os personagens interagem. Regiões ainda não alcançadas ficam na névoa.
 import { h, s, openSheet, toast } from '../dom.js';
 import { secNeeded, fmtHours, fmtRemaining } from '../engine.js';
+import { icon } from '../icons.js';
+import { isDark } from '../mode.js';
+import * as G from '../pixel/geometry.js';
+import { paintScene } from '../pixel/scenes.js';
+import { spriteURL } from '../pixel/sprites.js';
 import * as st from '../state.js';
-import { bar } from './parts.js';
+import { bar, companionImg, rewardVisual } from './parts.js';
 
-const W = 360;
-const GAP = 104;
-const TOP = 96;
-const BOTTOM = 120;
-const SWAY = 98;
+// ------------------------------------------------------------------ cenários (com cache)
+const sceneCache = new Map();
+let samplesCache = null;
 
-const geometry = (n) => TOP + (n - 1) * GAP + BOTTOM;
-const pos = (i, height) => ({
-  x: W / 2 + SWAY * Math.sin((i - 1) * 0.92 + 0.4),
-  y: height - BOTTOM - (i - 1) * GAP,
-});
-
-function segmentPath(a, b) {
-  const k = GAP * 0.55;
-  return `M${a.x.toFixed(1)} ${a.y.toFixed(1)} C${a.x.toFixed(1)} ${(a.y - k).toFixed(1)} ${b.x.toFixed(1)} ${(b.y + k).toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`;
+function sceneCanvas(zones, z, fog, dark, maxLevel) {
+  const key = `${zones[z].id}|${fog}|${dark ? 1 : 0}`;
+  let src = sceneCache.get(key);
+  if (!src) {
+    if (!samplesCache) samplesCache = G.roadSamples(maxLevel);
+    const box = G.zoneBox(z);
+    src = paintScene({
+      zone: zones[z].id, w: G.W / G.SCALE, h: Math.round(box.height / G.SCALE), path: G.zonePath(samplesCache, z), seed: 1, dark, fog,
+      above: zones[z + 1] ? zones[z + 1].id : null, below: zones[z - 1] ? zones[z - 1].id : null,
+    });
+    sceneCache.set(key, src);
+  }
+  const c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  c.getContext('2d').drawImage(src, 0, 0);
+  c.className = 'scene';
+  c.setAttribute('aria-hidden', 'true');
+  return c;
 }
 
-function cloud(x, y, scale = 1) {
-  return s('g', { class: 'cloud', transform: `translate(${x} ${y}) scale(${scale})` },
-    s('circle', { cx: -14, cy: 4, r: 11 }), s('circle', { cx: 0, cy: -2, r: 15 }),
-    s('circle', { cx: 15, cy: 4, r: 11 }), s('rect', { x: -25, y: 4, width: 50, height: 11, rx: 5 }));
+const fogFor = (z, curZone) => (z <= curZone ? 0 : z === curZone + 1 ? 0.28 : 0.5);
+const pct = (v, total) => `${((v / total) * 100).toFixed(3)}%`;
+const octagon = (r) => {
+  const c = Math.round(r * 0.36);
+  return [[-r + c, -r], [r - c, -r], [r, -r + c], [r, r - c], [r - c, r], [-r + c, r], [-r, r - c], [-r, -r + c]].map((p) => p.join(',')).join(' ');
+};
+
+// ------------------------------------------------------------------ personagens
+const greeted = new Set();
+const lineIndex = new Map();
+let observer = null;
+
+function nextLine(key, lines) {
+  const i = (lineIndex.get(key) || 0) % lines.length;
+  lineIndex.set(key, i + 1);
+  return lines[i];
 }
 
-function rewardsAt(level) {
-  return st.getRules().rewards.filter((r) => r.level === level && level > 1);
+function npcPlacement(z, k, cur, curZone, tier) {
+  const base = z * G.PER + 1;
+  const j = [1, 3, 2][k % 3];
+  const road = G.nodePos(base + j);
+  let anchor = road;
+  // Tier 5: o primeiro personagem da região acompanha você até o seu nível.
+  if (tier >= 5 && z === curZone && k === 0) anchor = G.nodePos(cur);
+  const right = anchor.x < G.W / 2;
+  const off = anchor === road ? 112 : 84;
+  const x = right ? Math.min(anchor.x + off, 322) : Math.max(anchor.x - off, 38);
+  return { x, y: anchor.y + 12, flip: !right };
 }
 
+function showBubble(trail, place, text, ms = 3600) {
+  trail.querySelectorAll('.bubble').forEach((b) => b.remove());
+  const b = h('div', {
+    class: `bubble${place.x > G.W / 2 ? ' to-left' : ''}`, role: 'status',
+    style: { left: pct(place.x, G.W), top: pct(place.y - 58, G.HEIGHT) },
+  }, text);
+  trail.append(b);
+  setTimeout(() => b.remove(), ms);
+}
+
+function openDialog(npc, z, zone) {
+  const key = `${zone.id}:${npc.sprite}:${npc.name}`;
+  openSheet((close) => {
+    const said = h('p', { class: 'dialog-text' }, nextLine(key, npc.lines));
+    const tipBox = h('p', { class: 'dialog-tip', hidden: true });
+    return h('div', { class: 'dialog' },
+      h('div', { class: 'dialog-head' }, companionImg(npc.sprite, 84, 'dialog-sprite'),
+        h('div', {}, h('strong', {}, npc.name), h('div', { class: 'muted small' }, zone.name))),
+      said, tipBox,
+      h('div', { class: 'row gap wrap' },
+        h('button', { class: 'btn btn-small', onClick: () => { said.textContent = nextLine(key, npc.lines); } }, 'Outra fala'),
+        npc.tips ? h('button', {
+          class: 'btn btn-small btn-accent',
+          onClick: () => { tipBox.hidden = false; tipBox.textContent = `Dica: ${nextLine(`${key}:tip`, npc.tips)}`; },
+        }, icon('sparkles', 16), 'Pedir uma dica') : null,
+        h('button', { class: 'btn btn-small grow', onClick: close }, 'Fechar')));
+  }, { title: 'Conversa' });
+}
+
+function npcButton(trail, npc, z, k, zone, ctx) {
+  const { cur, curZone } = ctx;
+  const tier = zone.tier;
+  const place = npcPlacement(z, k, cur, curZone, tier);
+  const fogged = z > curZone;
+  const key = `${zone.id}:${k}`;
+  const classes = ['npc', `tier-${tier}`];
+  if (tier >= 2) classes.push('walk');
+  if (fogged) classes.push('fogged');
+  const face = h('span', { class: 'npc-face' }, h('span', { class: 'npc-bob' },
+    h('img', { class: 'pix', src: spriteURL(npc.sprite), alt: '', draggable: 'false' })));
+  const btn = h('button', {
+    type: 'button', class: classes.join(' '), disabled: fogged,
+    'aria-label': fogged ? 'Um vulto na névoa' : `Falar com ${npc.name}`,
+    style: { left: pct(place.x, G.W), top: pct(place.y, G.HEIGHT), '--delay': `${-(k * 1.3 + z * 0.7).toFixed(1)}s`, '--dur': `${3 + (z % 3) * 0.7}s`, '--flip': place.flip ? -1 : 1 },
+    onClick: () => {
+      if (tier >= 3) {
+        const bob = btn.querySelector('.npc-bob');
+        bob.classList.remove('hop'); void bob.offsetWidth; bob.classList.add('hop');
+      }
+      if (tier >= 4) openDialog(npc, z, zone);
+      else showBubble(trail, place, nextLine(key, npc.lines));
+    },
+  }, face);
+
+  // Tier 3+: o personagem puxa conversa quando aparece na tela (uma vez por visita).
+  if (tier >= 3 && !fogged) {
+    btn.dataset.greet = key;
+    btn._greet = () => showBubble(trail, place, npc.lines[0], 4200);
+    if (observer) observer.observe(btn);
+  }
+  return btn;
+}
+
+// ------------------------------------------------------------------ painel de um nível
 function openNode(level, d) {
   const rules = st.getRules();
   const step = st.getState().profile.hoursPerLevel;
   const needed = secNeeded(level, step) / 3600;
   const cur = d.level.level;
+  const zone = rules.zones[G.zoneOfLevel(level)];
   const missing = needed - d.level.hours;
-  const rewards = rules.rewards.filter((r) => r.level === level);
-  const status = level < cur ? '✔ Nível concluído' : level === cur ? '📍 Você está aqui' : `🔒 Faltam ${fmtRemaining(missing)} de estudo`;
+  const rewards = rules.rewards.filter((r) => r.level === level && level > 1);
+  const status = level < cur
+    ? [icon('checkCircle', 18), 'Nível concluído']
+    : level === cur ? [icon('pin', 18), 'Você está aqui'] : [icon('lock', 18), `Faltam ${fmtRemaining(missing)} de estudo`];
 
   openSheet((close) => h('div', { class: 'node-sheet' },
     h('div', { class: `node-big ${level < cur ? 'done' : level === cur ? 'current' : 'locked'}` }, level),
-    h('p', { class: 'node-status' }, status),
+    h('p', { class: 'node-zone muted small' }, zone.name),
+    h('p', { class: 'node-status' }, ...status),
     h('p', { class: 'muted' }, level === 1 ? 'Ponto de partida.' : `Exige ${fmtHours(needed)} de estudo acumulado.`),
     rewards.length
       ? h('div', { class: 'cele-rewards' },
@@ -51,109 +153,157 @@ function openNode(level, d) {
           const unlocked = r.level <= cur;
           const equipped = st.getState().profile.equipped[r.kind] === r.id;
           return h('div', { class: `reward-row${unlocked ? '' : ' locked'}` },
-            h('span', { class: 'reward-icon', 'aria-hidden': 'true' }, unlocked ? r.icon : '🔒'),
+            rewardVisual(r, 40),
             h('div', { class: 'grow' }, h('strong', {}, r.name), h('div', { class: 'muted small' }, rules.rewardKinds[r.kind])),
             unlocked
               ? h('button', {
                 class: 'btn btn-small', disabled: equipped,
                 onClick: () => { st.equip(r.kind, r.id); toast(`${r.name} equipado!`); close(); },
               }, equipped ? 'Em uso' : 'Equipar')
-              : h('span', { class: 'muted small' }, `Nível ${r.level}`));
+              : h('span', { class: 'muted small lock-note' }, icon('lock', 14), `Nível ${r.level}`));
         }))
-      : h('p', { class: 'muted small' }, 'Este nível não tem prêmio, mas cada hora conta. 💜'),
+      : h('p', { class: 'muted small' }, 'Este nível não tem prêmio, mas cada hora conta.'),
     h('button', { class: 'btn btn-block', onClick: close }, 'Fechar')), { title: `Nível ${level}` });
 }
 
+// ------------------------------------------------------------------ tela
 export function render(root, ctx = {}) {
   const rules = st.getRules();
+  const zones = rules.zones;
   const d = st.derived();
   const state = st.getState();
   const step = state.profile.hoursPerLevel;
   const n = rules.maxLevel;
   const cur = d.level.level;
-  const height = geometry(n);
+  const curZone = G.zoneOfLevel(cur);
+  const dark = isDark();
+  const comp = st.effectiveEquipped(cur).companion;
 
-  // Próximo prêmio
+  if (observer) observer.disconnect();
+  observer = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const el = e.target;
+        observer.unobserve(el);
+        if (!greeted.has(el.dataset.greet)) { greeted.add(el.dataset.greet); el._greet(); }
+      }
+    }, { threshold: 0.9 })
+    : null;
+
+  // ----- cabeçalho fixo: progresso e próximo prêmio
   const next = rules.rewards.filter((r) => r.level > cur).sort((a, b) => a.level - b.level)[0];
   const nextHours = next ? (secNeeded(next.level, step) - d.totalSec) / 3600 : 0;
-
   const head = h('div', { class: 'trail-head' },
     h('div', { class: 'grow' },
-      h('strong', {}, `Nível ${cur} · ${d.title}`),
+      h('strong', { class: 'trail-title' }, `Nível ${cur} · ${d.title}`),
+      h('div', { class: 'muted small' }, zones[curZone].name),
       bar(d.level.progress, { label: 'Progresso para o próximo nível' }),
-      h('small', { class: 'muted' },
-        next ? `Próximo prêmio: ${next.icon} ${next.name} (nível ${next.level}, faltam ${fmtRemaining(nextHours)})` : 'Você desbloqueou todos os prêmios! 👑')),
-    h('button', { class: 'btn btn-small', onClick: () => scrollToCurrent(true) }, 'Meu nível'));
+      next
+        ? h('div', { class: 'next-prize small' }, rewardVisual(next, 26), h('span', {}, `Próximo: ${next.name} · nível ${next.level} · faltam ${fmtRemaining(nextHours)}`))
+        : h('small', { class: 'muted' }, 'Você desbloqueou todos os prêmios!')),
+    h('button', { class: 'btn btn-small', onClick: () => scrollToCurrent(true) }, icon('pin', 16), 'Meu nível'));
 
-  // ----- desenho
-  const defs = s('defs', {},
-    s('linearGradient', { id: 'g-done', x1: 0, y1: 0, x2: 0, y2: 1 },
-      s('stop', { offset: '0%', style: 'stop-color: var(--lilac)' }), s('stop', { offset: '100%', style: 'stop-color: var(--primary)' })),
-    s('linearGradient', { id: 'g-cur', x1: 0, y1: 0, x2: 0, y2: 1 },
-      s('stop', { offset: '0%', style: 'stop-color: var(--accent)' }), s('stop', { offset: '100%', style: 'stop-color: var(--primary)' })));
+  // ----- cenários, um por região
+  const trail = h('div', { class: 'trail', style: { aspectRatio: `${G.W} / ${G.HEIGHT}` } });
+  for (let z = 0; z < G.ZONES; z++) {
+    const box = G.zoneBox(z);
+    const c = sceneCanvas(zones, z, fogFor(z, curZone), dark, n);
+    c.style.top = pct(box.top, G.HEIGHT);
+    c.style.height = pct(box.height, G.HEIGHT);
+    trail.append(c);
+  }
 
-  const scenery = s('g', { class: 'scenery', 'aria-hidden': 'true' });
-  const road = s('g', { class: 'road' });
-  const nodes = s('g', { class: 'nodes' });
-
-  for (let i = 1; i <= n; i++) {
-    const p = pos(i, height);
-    if (i % 3 === 0) scenery.append(cloud(i % 2 ? 42 : 318, p.y - 52, 0.9 + (i % 4) * 0.12));
-    if (i % 2 === 1) scenery.append(s('text', { class: 'spark', x: i % 4 === 1 ? 30 : 330, y: p.y + 30 }, '✦'));
-
-    if (i < n) {
-      const q = pos(i + 1, height);
-      const d0 = segmentPath(p, q);
-      road.append(s('path', { class: 'road-edge', d: d0 }), s('path', { class: 'road-bed', d: d0 }));
-      if (i < cur) road.append(s('path', { class: 'road-done', d: d0 }));
-      else if (i === cur && d.level.progress > 0) {
-        road.append(s('path', { class: 'road-done', d: d0, pathLength: 1, 'stroke-dasharray': `${d.level.progress.toFixed(4)} 1` }));
-      }
-      road.append(s('path', { class: 'road-dash', d: d0 }));
+  // ----- estrada percorrida e níveis
+  const done = s('g', { class: 'trail-done' });
+  for (let i = 1; i < n; i++) {
+    if (i > cur) break;
+    const dd = G.segmentPath(i);
+    if (i < cur) {
+      done.append(s('path', { class: 'td-edge', d: dd }), s('path', { class: 'td-line', d: dd }));
+    } else if (d.level.progress > 0) {
+      const dash = `${d.level.progress.toFixed(4)} 1`;
+      done.append(s('path', { class: 'td-edge', d: dd, pathLength: 1, 'stroke-dasharray': dash }),
+        s('path', { class: 'td-line', d: dd, pathLength: 1, 'stroke-dasharray': dash }));
     }
   }
 
+  const nodes = s('g', { class: 'nodes' });
   let currentNode = null;
   for (let i = 1; i <= n; i++) {
-    const p = pos(i, height);
+    const p = G.nodePos(i);
     const status = i < cur ? 'done' : i === cur ? 'current' : 'locked';
-    const milestone = i % 10 === 0;
-    const r = i === cur ? 34 : milestone ? 32 : 27;
-    const rewards = rewardsAt(i);
+    const boss = i % G.PER === 0;
+    const r = boss ? 31 : 26;
+    const rewards = rules.rewards.filter((x) => x.level === i && i > 1);
     const hoursLabel = i === 1 ? 'início' : fmtHours(secNeeded(i, step) / 3600);
 
     const g = s('g', {
-      class: `node ${status}${milestone ? ' milestone' : ''}`, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`,
+      class: `node ${status}${boss ? ' boss' : ''}`, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`,
       tabindex: 0, role: 'button',
       'aria-label': `Nível ${i}, ${status === 'done' ? 'concluído' : status === 'current' ? 'seu nível atual' : 'bloqueado'}${rewards.length ? `, com prêmio: ${rewards.map((x) => x.name).join(', ')}` : ''}`,
       onClick: () => openNode(i, d),
       onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNode(i, d); } },
     });
-    if (status === 'current') g.append(s('circle', { class: 'pulse', r }));
+    if (status === 'current') g.append(s('polygon', { class: 'pulse', points: octagon(r + 3) }));
     g.append(
-      s('circle', { class: 'node-shadow', r: r + 4, cy: 5 }),
-      s('circle', { class: 'node-ring', r: r + 3 }),
-      s('circle', { class: 'node-face', r }),
-      s('text', { class: 'node-num', y: 7 }, i),
-      s('text', { class: 'node-hours', y: r + (status === 'current' ? 26 : 20) }, hoursLabel));
+      s('polygon', { class: 'node-shadow', points: octagon(r + 3), transform: 'translate(0 5)' }),
+      s('polygon', { class: 'node-ring', points: octagon(r + 3) }),
+      s('polygon', { class: 'node-face', points: octagon(r) }),
+      s('text', { class: 'node-num', y: 8 }, i),
+      s('text', { class: 'node-hours', y: r + 21 }, hoursLabel));
+    if (boss) {
+      const crown = icon('crown', 16, { stroke: 1.8 });
+      crown.setAttribute('x', -8); crown.setAttribute('y', -r - 8);
+      crown.setAttribute('class', 'ico node-crown');
+      g.append(crown);
+    }
     if (rewards.length) {
-      g.append(s('g', { class: 'node-reward', transform: `translate(${r - 4} ${-r + 4})` },
-        s('circle', { r: 13 }), s('text', { y: 5 }, i <= cur ? rewards[0].icon : '🎁')));
+      const badge = s('g', { class: 'node-reward', transform: `translate(${r - 2} ${-r + 2})` },
+        s('polygon', { points: octagon(11) }));
+      const ic = icon(i <= cur ? 'gift' : 'lock', 14, { stroke: 1.8 });
+      ic.setAttribute('x', -7); ic.setAttribute('y', -7);
+      badge.append(ic);
+      g.append(badge);
     }
     if (status === 'current') {
-      const { profile } = state;
-      const sticker = rules.rewards.find((x) => x.kind === 'sticker' && x.id === profile.equipped.sticker);
-      const face = sticker && sticker.id !== 'nenhum' ? sticker.icon : (profile.name.trim().charAt(0).toUpperCase() || '🙂');
-      g.append(s('g', { class: 'you', transform: `translate(0 ${-r - 30})` },
-        s('path', { d: 'M-8 14 L0 24 L8 14 Z' }), s('circle', { r: 19 }), s('text', { y: 7 }, face)));
+      const you = s('g', { class: 'you' });
+      if (comp && comp !== 'nenhum') {
+        you.append(s('image', { class: 'you-img', href: spriteURL(comp), x: -24, y: -24, width: 48, height: 48 }));
+      } else {
+        you.append(s('polygon', { points: octagon(17), class: 'you-bg' }));
+        const ic = icon('user', 20, { stroke: 1.8 });
+        ic.setAttribute('x', -10); ic.setAttribute('y', -10);
+        you.append(ic);
+      }
+      you.append(s('polygon', { class: 'you-arrow', points: '-7,26 7,26 0,36' }));
+      g.append(s('g', { transform: `translate(0 ${-r - 40})` }, you));
       currentNode = g;
     }
     nodes.append(g);
   }
 
   const svg = s('svg', {
-    class: 'trail-svg', viewBox: `0 0 ${W} ${height}`, role: 'group', 'aria-label': 'Mapa de níveis, do nível 1 ao ' + n,
-  }, defs, scenery, road, nodes);
+    class: 'trail-svg', viewBox: `0 0 ${G.W} ${G.HEIGHT}`, role: 'group', 'aria-label': `Mapa de níveis, do nível 1 ao ${n}`,
+  }, done, nodes);
+  trail.append(svg);
+
+  // ----- faixas com o nome de cada região (na entrada dela)
+  zones.forEach((zone, z) => {
+    const y = G.zoneTop(z) + G.ZONE_H;
+    const reached = z <= curZone;
+    // a faixa fica do lado oposto ao da estrada, para não cobrir os níveis
+    const roadX = (G.nodePos(Math.max(1, z * G.PER)).x + G.nodePos(z * G.PER + 1).x) / 2;
+    const side = roadX < G.W / 2 ? 'right' : 'left';
+    trail.append(h('div', {
+      class: `zone-ribbon ${side}${reached ? '' : ' locked'}${z === curZone ? ' current' : ''}`, style: { top: pct(y, G.HEIGHT) },
+    }, icon(reached ? 'map' : 'lock', 16),
+    h('span', { class: 'zr-text' }, h('strong', {}, zone.name), h('small', {}, `Níveis ${z * G.PER + 1} a ${(z + 1) * G.PER}`))));
+  });
+
+  // ----- personagens
+  const npcCtx = { cur, curZone };
+  zones.forEach((zone, z) => zone.npcs.forEach((npc, k) => trail.append(npcButton(trail, npc, z, k, zone, npcCtx))));
 
   function scrollToCurrent(smooth) {
     if (!currentNode) return;
@@ -162,6 +312,6 @@ export function render(root, ctx = {}) {
     window.scrollTo({ top: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' });
   }
 
-  root.append(head, h('div', { class: 'trail' }, svg));
+  root.append(head, trail);
   if (ctx.entering) requestAnimationFrame(() => scrollToCurrent(false));
 }

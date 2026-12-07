@@ -2,6 +2,9 @@
 import * as st from './state.js';
 import { syncNow, scheduleSync } from './sync.js';
 import { clear } from './dom.js';
+import { icon } from './icons.js';
+import { applyMode, getMode, isDark, setMode } from './mode.js';
+import { bannerURL } from './pixel/scenes.js';
 import { fmtHMS, dateKey } from './engine.js';
 import * as home from './views/home.js';
 import * as tasks from './views/tasks.js';
@@ -11,7 +14,6 @@ import * as profile from './views/profile.js';
 import { openOnboarding } from './views/onboarding.js';
 
 const ROUTES = { inicio: home, tarefas: tasks, trilha: trail, progresso: progress, perfil: profile };
-const THEME_COLORS = { violeta: '#5B21B6', orquidea: '#86198F', crepusculo: '#120D2B', nebulosa: '#4338CA' };
 
 let shown = null;
 let lastDay = null;
@@ -23,19 +25,48 @@ const routeName = () => {
 };
 
 // ---------------------------------------------------------------- aparência
+let heroKey = '';
+
+function paintIcons() {
+  document.querySelectorAll('.tab-ico').forEach((el) => {
+    if (el.childElementCount) return;
+    el.append(icon(el.dataset.icon, Number(el.dataset.size) || 22));
+  });
+}
+
+function paintModeToggle() {
+  const btn = document.getElementById('mode-toggle');
+  const dark = isDark();
+  btn.textContent = '';
+  btn.append(icon(dark ? 'sun' : 'moon', 18));
+  btn.setAttribute('aria-label', dark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro');
+  btn.title = dark ? 'Modo claro' : 'Modo escuro';
+}
+
 function applyAppearance() {
-  const { profile: p, timer } = st.getState();
+  const { timer } = st.getState();
   const d = st.derived();
+  const eq = st.effectiveEquipped(d.level.level);
   const body = document.body;
-  body.dataset.palette = p.equipped.palette;
-  body.dataset.bg = p.equipped.background;
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', THEME_COLORS[p.equipped.palette] || '#5B21B6');
+  body.dataset.palette = eq.palette;
+  body.dataset.bg = eq.background;
+
+  // cenário do cabeçalho: faixa em pixel art da região escolhida
+  const key = `${eq.background}|${isDark() ? 1 : 0}`;
+  if (key !== heroKey) {
+    heroKey = key;
+    body.style.setProperty('--hero-img', `url(${bannerURL(eq.background, isDark())})`);
+  }
+  const surface = getComputedStyle(body).getPropertyValue('--surface').trim();
+  if (surface) document.querySelector('meta[name="theme-color"]').setAttribute('content', surface);
 
   const chip = document.getElementById('level-chip');
   chip.textContent = '';
-  chip.append(`Nv ${d.level.level}`, Object.assign(document.createElement('span'), { textContent: ` · 🔥 ${d.streak.current}` }));
+  chip.append(`Nv ${d.level.level}`, Object.assign(document.createElement('span'), { className: 'chip-streak' }));
+  chip.lastChild.append(icon('flame', 15), String(d.streak.current));
   chip.setAttribute('aria-label', `Nível ${d.level.level}, ofensiva de ${d.streak.current} dias. Abrir trilha.`);
 
+  paintModeToggle();
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.getAttribute('href') === `#/${shown}`) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -80,7 +111,7 @@ window.addEventListener('pointercancel', released, true);
 function tick() {
   const tm = st.getState().timer;
   if (shown === 'inicio') home.tick();
-  document.title = tm.status === 'idle' ? 'StudyQuest' : `${fmtHMS(st.timerElapsedMs() / 1000)}${tm.status === 'paused' ? ' ⏸' : ''} · StudyQuest`;
+  document.title = tm.status === 'idle' ? 'StudyQuest' : `${fmtHMS(st.timerElapsedMs() / 1000)}${tm.status === 'paused' ? ' (pausa)' : ''} · StudyQuest`;
   const day = dateKey(Date.now());
   if (lastDay && day !== lastDay) render(); // virou o dia: ofensiva, meta e calendário mudam
   lastDay = day;
@@ -101,6 +132,9 @@ async function syncWakeLock() {
 
 // ---------------------------------------------------------------- início
 async function boot() {
+  applyMode();
+  paintIcons();
+  document.getElementById('mode-toggle').addEventListener('click', () => setMode(isDark() ? 'claro' : 'escuro'));
   await st.init();
   lastDay = dateKey(Date.now());
 

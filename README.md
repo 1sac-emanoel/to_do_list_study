@@ -15,10 +15,10 @@ Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza c
 | ✅ **Tarefas** | Título, **descrição**, tema, prioridade e prazo. Cada tarefa tem botão ▶ que inicia o cronômetro já vinculado a ela, e mostra o tempo total estudado nela. |
 | 🔥 **Ofensivas** | Um dia conta quando você estuda o mínimo definido (padrão 15 min). Mostra a sequência atual, a melhor e um mapa de calor das últimas 5 semanas. |
 | 📈 **Índice de desempenho** | Nota de 0 a 100 dos últimos 7 dias, com comparação com a semana anterior (fórmula abaixo). |
-| 🏆 **Níveis e prêmios** | Sobe de nível a cada tanto de horas estudadas. Cada nível pode liberar prêmios de decoração: cores do app, molduras do avatar, fundos do cabeçalho e adesivos. |
-| 🗺️ **Trilha** | Botão central da barra inferior: um mapa em zigue-zague (estilo jogo de celular) do nível 1 ao 50, com o seu avatar no nível atual, o progresso até o próximo e os prêmios de cada etapa. |
+| 🏆 **Níveis e prêmios** | Sobe de nível a cada tanto de horas estudadas. Os prêmios combinam com a região da trilha onde você está: companheiros em pixel art (arqueiro, coruja, grifo, fada, dragão…), cenários do cabeçalho, molduras do avatar e cores do app. |
+| 🗺️ **Trilha** | Botão central da barra inferior: um mapa em pixel art do nível 1 ao 50, dividido em 10 regiões de 5 níveis — Floresta dos Arqueiros, Academia dos Arcanos, Rio das Fadas (o caminho vira água), Montanha dos Ogros, Vale dos Dragões, Reino das Nuvens, Minas de Cristal, Picos Gelados, Bosque das Estrelas e Biblioteca Infinita. Regiões ainda não alcançadas ficam na névoa. Os personagens interagem cada vez mais: nas primeiras regiões só falam ao toque; depois andam pelo caminho, puxam conversa, abrem diálogos com dicas de estudo e, no topo, acompanham você. |
 | 🎨 **8 temas de estudo** | Matemática, Português e Redação, Idiomas, Ciências da Natureza, Humanas, Programação, Concursos e Vestibular, Leitura e Resumos. Na primeira abertura você escolhe os seus. |
-| 💜 **Visual** | Roxo + lilás, com sombreamento verde-água. Há 4 paletas (Violeta, Orquídea, Crepúsculo escuro e Nebulosa), liberadas ao subir de nível. |
+| 🌙 **Visual** | Clima literário-fantasia em roxo + lilás, com sombreamento verde. 4 paletas (Pergaminho, Floresta Encantada, Grimório e Aurora Boreal), cada uma com **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência ou no botão do topo). Ícones só de contorno e cenários em pixel art gerados por código, sem imagens. |
 
 ## Rodando no PC
 
@@ -91,7 +91,10 @@ web/                   o app (JavaScript puro)
   js/state.js            estado no aparelho (localStorage), cronômetro, tarefas
   js/sync.js             sincronização opcional com o servidor
   js/views/              uma tela por arquivo (início, tarefas, trilha, progresso, perfil)
-  css/styles.css         paleta e componentes
+  js/pixel/              pixel art: sprites.js (personagens 16x16), scenes.js (cenários), geometry.js (mapa)
+  js/icons.js            ícones de contorno
+  js/mode.js             modo claro/escuro
+  css/styles.css         paletas (claras e escuras) e componentes
 tests/                 pytest + node:test (as duas implementações são comparadas)
 scripts/               gerador dos fixtures de paridade
 ```
@@ -114,8 +117,13 @@ atualizar os casos de comparação.
 
 ## Personalizando
 
-Edite `web/rules.json` para trocar os 8 temas (nome, ícone, cor), os títulos de nível, ou adicionar
-prêmios (os de tipo *paleta*, *moldura* e *fundo* também precisam de um estilo em `web/css/styles.css`).
+Edite `web/rules.json` para trocar os 8 temas (nome, ícone, cor), os títulos de nível, as regiões (falas dos
+personagens, dicas) ou os prêmios. Um companheiro novo precisa de um sprite em `web/js/pixel/sprites.js`;
+uma moldura ou paleta nova precisa de um estilo em `web/css/styles.css`; um cenário novo, de uma paleta e de
+um pintor em `web/js/pixel/scenes.js`. Ícones de contorno: `web/js/icons.js`.
+
+As personagens e regiões são de fantasia genérica (arqueiro de floresta, academia de magia, grifo, dragão…),
+sem elementos de obras protegidas.
 
 ## Limitações conhecidas
 

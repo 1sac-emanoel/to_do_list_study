@@ -42,9 +42,9 @@ def test_max_level_is_capped():
 
 def test_titles():
     titles = engine.load_rules()["titles"]
-    assert engine.level_title(1, titles) == "Iniciante"
-    assert engine.level_title(4, titles) == "Curioso"
-    assert engine.level_title(50, titles) == "Lenda"
+    assert engine.level_title(1, titles) == "Viajante"
+    assert engine.level_title(4, titles) == "Arqueiro"
+    assert engine.level_title(50, titles) == "Lenda Viva"
 
 
 # ---------------------------------------------------------------- ofensivas

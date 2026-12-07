@@ -30,7 +30,7 @@ function taskItem(t, d) {
       'aria-label': t.doneDate ? `Reabrir: ${t.title}` : `Concluir: ${t.title}`,
       onClick: () => {
         st.toggleTask(t.id);
-        if (!t.doneDate) toast('Tarefa concluída! 🎉');
+        if (!t.doneDate) toast('Tarefa concluída!');
       },
     }, icon('check', 16)),
     h('button', { class: 'task-body', onClick: () => openTaskForm(t), 'aria-label': `Editar: ${t.title}` },
@@ -39,8 +39,8 @@ function taskItem(t, d) {
       h('span', { class: 'meta' },
         themeBadge(st.themeById(t.themeId)),
         h('span', { class: `badge prio-${t.priority}` }, PRIORITY[t.priority].label),
-        due ? h('span', { class: `badge${due.late ? ' badge-late' : ''}` }, `📅 ${due.text}`) : null,
-        spent > 0 ? h('span', { class: 'badge' }, `⏱ ${fmtHM(spent)}`) : null)),
+        due ? h('span', { class: `badge${due.late ? ' badge-late' : ''}` }, icon('calendar', 14), due.text) : null,
+        spent > 0 ? h('span', { class: 'badge' }, icon('clock', 14), fmtHM(spent)) : null)),
     t.doneDate ? null : h('button', {
       class: 'icon-btn', 'aria-label': `Estudar: ${t.title}`, disabled: busy, title: busy ? 'Conclua o estudo atual primeiro' : 'Iniciar cronômetro',
       onClick: () => {
@@ -77,9 +77,9 @@ export function render(root) {
       ...st.userThemes().map((th) => h('button', {
         class: `chip-btn${themeFilter === th.id ? ' on' : ''}`, 'aria-pressed': themeFilter === th.id, style: { '--c': th.color },
         onClick: () => { themeFilter = themeFilter === th.id ? null : th.id; rerender(); },
-      }, `${th.icon} ${th.name}`))),
+      }, icon(th.icon, 15), th.name))),
     shown.length === 0
-      ? empty(filter === 'done' ? '🏁' : '📝',
+      ? empty(filter === 'done' ? 'flag' : 'list',
         filter === 'done' ? 'Nenhuma tarefa concluída ainda' : 'Nenhuma tarefa por aqui',
         filter === 'done' ? 'Conclua tarefas para vê-las aqui.' : 'Toque em “Nova” para criar sua primeira tarefa.')
       : h('ul', { class: 'task-list' }, ...shown.map((t) => taskItem(t, d))));
@@ -112,7 +112,7 @@ export function openTaskForm(task) {
     }, draft.desc);
     const theme = h('select', { class: 'select', onChange: (e) => { draft.themeId = e.target.value || null; } },
       h('option', { value: '' }, 'Sem tema'),
-      ...st.getRules().themes.map((th) => h('option', { value: th.id, selected: th.id === draft.themeId }, `${th.icon} ${th.name}`)));
+      ...st.getRules().themes.map((th) => h('option', { value: th.id, selected: th.id === draft.themeId }, th.name)));
     const prio = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Prioridade' });
     const drawPrio = () => {
       prio.replaceChildren(...['baixa', 'media', 'alta'].map((p) => h('button', {

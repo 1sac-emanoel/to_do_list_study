@@ -34,12 +34,12 @@ function heroCard(d) {
         h('p', { class: 'hero-hello' }, p.name ? `Olá, ${p.name}!` : 'Olá!'),
         h('p', { class: 'hero-sub' }, `Nível ${lvl.level} · ${d.title}`)),
       h('div', { class: 'streak', title: `Melhor ofensiva: ${d.streak.best} dia(s)` },
-        h('span', { 'aria-hidden': 'true' }, '🔥'), h('strong', {}, d.streak.current),
+        icon('flame', 18), h('strong', {}, d.streak.current),
         h('span', { class: 'sr-only' }, ` dias de ofensiva`))),
     h('div', { class: 'hero-level' },
       bar(lvl.progress, { label: 'Progresso para o próximo nível' }),
       h('div', { class: 'hero-level-text' },
-        lvl.maxed ? h('span', {}, 'Nível máximo! 👑') : h('span', {}, `Faltam ${fmtRemaining(lvl.hoursToNext)} para o nível ${lvl.level + 1}`),
+        lvl.maxed ? h('span', {}, 'Nível máximo!') : h('span', {}, `Faltam ${fmtRemaining(lvl.hoursToNext)} para o nível ${lvl.level + 1}`),
         h('span', {}, fmtHours(lvl.hours) + ' no total'))));
 }
 
@@ -73,7 +73,7 @@ function timerCard(d) {
       type: 'button', class: `chip-btn${th.id === themeId ? ' on' : ''}`, style: { '--c': th.color },
       'aria-pressed': th.id === themeId, disabled: active,
       onClick: () => st.setTimerTarget({ taskId: tm.taskId, themeId: th.id === tm.themeId ? null : th.id }),
-    }, `${th.icon} ${th.name}`)));
+    }, icon(th.icon, 15), th.name)));
 
   const controls = h('div', { class: 'timer-controls' });
   if (tm.status === 'idle') {
@@ -115,7 +115,7 @@ function todayCard(d) {
     sectionTitle('Hoje', h('span', { class: 'muted' }, `${fmtHM(todaySec)} de ${fmtHM(d.goalSec)}`)),
     bar(todaySec / d.goalSec, { label: 'Meta do dia' }),
     sessions.length === 0
-      ? empty('🌱', 'Nenhum estudo hoje ainda', `Estude ${st.getState().profile.minStreakMin} min para manter a ofensiva.`)
+      ? empty('seed', 'Nenhum estudo hoje ainda', `Estude ${st.getState().profile.minStreakMin} min para manter a ofensiva.`)
       : h('ul', { class: 'list' }, ...sessions.slice(0, 6).map((x) => {
         const task = st.taskById(x.taskId);
         return h('li', { class: 'list-item' },
@@ -133,7 +133,7 @@ function upNextCard(d) {
   return h('section', { class: 'card' },
     sectionTitle('Próximas tarefas', h('a', { class: 'link', href: '#/tarefas' }, 'Ver todas')),
     tasks.length === 0
-      ? empty('✅', 'Nada pendente', 'Crie tarefas na aba Tarefas para organizar seus estudos.')
+      ? empty('checkCircle', 'Nada pendente', 'Crie tarefas na aba Tarefas para organizar seus estudos.')
       : h('ul', { class: 'list' }, ...tasks.map((t) => {
         const due = dueInfo(t.due, d.today, false);
         return h('li', { class: 'list-item' },

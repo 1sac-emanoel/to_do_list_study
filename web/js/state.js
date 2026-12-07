@@ -28,7 +28,7 @@ function defaults() {
       dailyGoalMin: d.dailyGoalMin,
       minStreakMin: d.minStreakMin,
       hoursPerLevel: d.hoursPerLevel,
-      equipped: { palette: 'violeta', frame: 'nenhuma', background: 'liso', sticker: 'nenhum' },
+      equipped: { palette: 'pergaminho', frame: 'nenhuma', background: 'floresta', companion: 'nenhum' },
       onboarded: false,
       updatedAt: 0,
     },
@@ -40,6 +40,21 @@ function defaults() {
   };
 }
 
+/** Garante que cada prêmio equipado exista nas regras; converte ids antigos (versão 1) e descarta o resto. */
+export function normalizeEquipped(eq) {
+  const src = eq && typeof eq === 'object' ? eq : {};
+  const exists = (kind, id) => rules.rewards.some((r) => r.kind === kind && r.id === id);
+  const out = {};
+  for (const kind of Object.keys(rules.rewardKinds)) {
+    let id = src[kind];
+    if (kind === 'companion' && id === undefined) id = src.sticker; // "adesivo" virou "companheiro"
+    if (!exists(kind, id)) id = (rules.legacy && rules.legacy[kind] && rules.legacy[kind][id]) || null;
+    if (!exists(kind, id)) id = rules.rewards.find((r) => r.kind === kind).id;
+    out[kind] = id;
+  }
+  return out;
+}
+
 function load() {
   const base = defaults();
   try {
@@ -48,7 +63,7 @@ function load() {
     return {
       ...base,
       ...raw,
-      profile: { ...base.profile, ...raw.profile, equipped: { ...base.profile.equipped, ...(raw.profile || {}).equipped } },
+      profile: { ...base.profile, ...raw.profile, equipped: normalizeEquipped((raw.profile || {}).equipped) },
       timer: { ...base.timer, ...raw.timer },
       sync: { ...base.sync, ...raw.sync },
       tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
@@ -128,6 +143,17 @@ export function userThemes() {
 export const visibleTasks = () => state.tasks.filter((t) => !t.deleted);
 export const taskById = (id) => state.tasks.find((t) => t.id === id && !t.deleted) || null;
 export const isUnlocked = (reward, level) => reward.level <= level;
+
+/** Prêmios em uso, ignorando os que ainda não foram desbloqueados (ex.: ids vindos de outro aparelho). */
+export function effectiveEquipped(level = derived().level.level) {
+  const out = {};
+  for (const kind of Object.keys(rules.rewardKinds)) {
+    const first = rules.rewards.find((r) => r.kind === kind);
+    const r = rules.rewards.find((x) => x.kind === kind && x.id === state.profile.equipped[kind]);
+    out[kind] = r && r.level <= level ? r.id : first.id;
+  }
+  return out;
+}
 
 export function rewardsOfKind(kind) {
   return rules.rewards.filter((r) => r.kind === kind);
@@ -274,6 +300,7 @@ export function importData(text) {
   }
   commit((s) => {
     s.profile = { ...defaults().profile, ...data.profile, updatedAt: Date.now() };
+    s.profile.equipped = normalizeEquipped((data.profile || {}).equipped);
     s.tasks = data.tasks;
     s.sessions = data.sessions;
   });
@@ -298,6 +325,7 @@ export function setSyncSettings(patch) {
 export function applyMerged(merged) {
   commit((s) => {
     s.profile = { ...s.profile, ...merged.profile };
+    s.profile.equipped = normalizeEquipped(s.profile.equipped);
     s.tasks = merged.tasks;
     s.sessions = merged.sessions;
     s.updatedAt = Math.max(s.updatedAt, merged.updatedAt || 0);

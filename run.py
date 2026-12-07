@@ -41,7 +41,7 @@ def print_report(db_path: str | None) -> None:
     lvl = r["level"]
     print(f"\n📚 StudyQuest — relatório de {r['today']}")
     print(f"Nível {lvl['level']} ({r['title']}) · {r['totalHours']} h estudadas no total")
-    print(f"🔥 Ofensiva: {r['streak']['current']} dia(s) (recorde: {r['streak']['best']})")
+    print(f"Ofensiva: {r['streak']['current']} dia(s) (recorde: {r['streak']['best']})")
     print(f"📈 Índice de desempenho: {r['index']['index']}/100 — {r['index']['label']} "
           f"({r['trend']:+d} vs. semana anterior)")
     print("\nÚltimos 7 dias:")

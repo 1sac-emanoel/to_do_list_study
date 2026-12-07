@@ -1,5 +1,6 @@
 // Primeira abertura: nome, temas de estudo e metas. Tudo pode ser mudado depois no Perfil.
 import { h, clear, openSheet, toast } from '../dom.js';
+import { icon } from '../icons.js';
 import * as st from '../state.js';
 
 const GOALS = [30, 60, 90, 120, 180, 240];
@@ -39,7 +40,7 @@ export function openOnboarding(onDone) {
           onKeydown: (e) => { if (e.key === 'Enter') next(); },
         });
         body.append(
-          h('div', { class: 'onb-emoji', 'aria-hidden': 'true' }, '📚'),
+          h('div', { class: 'onb-ico', 'aria-hidden': 'true' }, icon('book', 34, { stroke: 1.4 })),
           h('h2', {}, 'Bem-vindo ao StudyQuest!'),
           h('p', { class: 'muted' }, 'Estude, acumule horas, suba de nível e desbloqueie prêmios para decorar o app. Vamos deixá-lo com a sua cara?'),
           h('label', { class: 'field' }, h('span', {}, 'Como podemos te chamar?'), input),
@@ -57,7 +58,7 @@ export function openOnboarding(onDone) {
                 draft.themes = on ? draft.themes.filter((x) => x !== th.id) : [...draft.themes, th.id];
                 draw();
               },
-            }, h('span', { class: 'theme-emoji', 'aria-hidden': 'true' }, th.icon), h('span', {}, th.name));
+            }, h('span', { class: 'theme-ico', 'aria-hidden': 'true' }, icon(th.icon, 20)), h('span', {}, th.name));
           })),
           h('div', { class: 'row gap' },
             h('button', { class: 'btn', onClick: () => { step = 0; draw(); } }, 'Voltar'),
@@ -69,14 +70,14 @@ export function openOnboarding(onDone) {
           h('p', { class: 'muted' }, 'Sem pressão: você pode ajustar quando quiser.'),
           h('div', { class: 'field' }, h('span', {}, 'Meta de estudo por dia'),
             chips(GOALS, draft.dailyGoalMin, (v) => { draft.dailyGoalMin = v; draw(); }, (v) => (v >= 60 && v % 60 === 0 ? `${v / 60} h` : `${v} min`))),
-          h('div', { class: 'field' }, h('span', {}, 'Mínimo para manter a ofensiva 🔥'),
+          h('div', { class: 'field' }, h('span', {}, 'Mínimo para manter a ofensiva'),
             chips(MINS, draft.minStreakMin, (v) => { draft.minStreakMin = v; draw(); }, (v) => `${v} min`)),
           h('div', { class: 'field' }, h('span', {}, 'Velocidade dos níveis (horas por passo)'),
             chips(STEPS, draft.hoursPerLevel, (v) => { draft.hoursPerLevel = v; draw(); }, (v) => `${String(v).replace('.', ',')} h`),
             h('small', { class: 'muted' }, `Com ${String(draft.hoursPerLevel).replace('.', ',')} h por passo, o nível 2 chega em ${String(draft.hoursPerLevel).replace('.', ',')} h, o 3 em ${String(draft.hoursPerLevel * 3).replace('.', ',')} h, o 4 em ${String(draft.hoursPerLevel * 6).replace('.', ',')} h…`)),
           h('div', { class: 'row gap' },
             h('button', { class: 'btn', onClick: () => { step = 1; draw(); } }, 'Voltar'),
-            h('button', { class: 'btn btn-primary grow', onClick: finish }, 'Começar a estudar 🚀')),
+            h('button', { class: 'btn btn-primary grow', onClick: finish }, 'Começar a estudar')),
         );
       }
     };
