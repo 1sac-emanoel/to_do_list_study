@@ -1,0 +1,10 @@
+{
+  "appId": "com.studyquest.app",
+  "appName": "StudyQuest",
+  "webDir": "web",
+  "backgroundColor": "#5B21B6",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
+}

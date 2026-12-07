@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Dados locais do servidor (seu histórico de estudo)
+data/*.db
+data/*.db-journal
+
+# Node / Capacitor (a pasta android/ é gerada por `npm run android:add`)
+node_modules/
+android/
+ios/
+
+# Editores
+.idea/
+.vscode/
+.DS_Store
