@@ -2,51 +2,34 @@
 import { h } from '../dom.js';
 import { addDays } from '../engine.js';
 import { icon } from '../icons.js';
+import { itemIcon } from '../iso.js';
 import { isDark } from '../mode.js';
-import { bannerURL } from '../pixel/scenes.js';
-import { spriteURL } from '../pixel/sprites.js';
+import { bustURL, spriteURL } from '../pixel/sprites.js';
 import * as st from '../state.js';
 
-export const PALETTE_SWATCH = {
-  pergaminho: ['#6D3FA0', '#F4EAD2'],
-  floresta: ['#2F7D4F', '#D8C8F5'],
-  grimorio: ['#5B2A86', '#E0B64C'],
-  aurora: ['#2A9D9A', '#7B6CF0'],
-};
-
-/** Imagem em pixel art do companheiro (ampliada sem borrar). */
+/** Imagem em pixel art de um personagem (ampliada sem borrar). */
 export function companionImg(id, px = 48, cls = '') {
   return h('img', { class: `pix ${cls}`.trim(), src: spriteURL(id), width: px, height: px, alt: '', draggable: 'false' });
 }
 
-/** Avatar da pessoa: companheiro equipado (ou inicial do nome) dentro da moldura equipada. */
+/** Avatar da pessoa: o herói do tema escolhido, com a pele, o cabelo e o penteado que ela criou. */
 export function avatarEl(size = 64) {
   const { profile } = st.getState();
-  const eq = st.effectiveEquipped();
-  const comp = eq.companion;
-  let content;
-  if (comp && comp !== 'nenhum') content = companionImg(comp, Math.round(size * 0.8));
-  else content = profile.name.trim().charAt(0).toUpperCase() || icon('user', Math.round(size * 0.46));
-  return h('div', { class: `avatar-wrap frame-${eq.frame}`, style: { '--size': `${size}px` } },
-    h('div', { class: 'avatar', 'aria-hidden': 'true' }, content));
+  const world = st.world();
+  const w = Math.round(size * 0.86);
+  return h('div', { class: 'avatar-wrap', style: { '--size': `${size}px` } },
+    h('div', { class: 'avatar', 'aria-hidden': 'true' },
+      h('img', { class: 'pix avatar-img', src: bustURL(world.hero, profile.avatar), width: w, height: Math.round((w * 22) / 24), alt: '', draggable: 'false' })));
 }
 
-/** Miniatura de um prêmio, conforme o tipo (cores, moldura, cenário ou companheiro). */
-export function rewardVisual(r, size = 44) {
-  let inner;
-  if (r.kind === 'palette') {
-    const [a, b] = PALETTE_SWATCH[r.id] || PALETTE_SWATCH.pergaminho;
-    inner = h('span', { class: 'swatch', style: { background: `linear-gradient(135deg, ${a} 50%, ${b} 50%)` } });
-  } else if (r.kind === 'frame') {
-    inner = h('span', { class: `avatar-wrap frame-${r.id}`, style: { '--size': `${Math.round(size * 0.9)}px` } }, h('span', { class: 'avatar' }));
-  } else if (r.kind === 'background') {
-    inner = h('img', { class: 'pix banner-thumb', src: bannerURL(r.id, isDark()), alt: '', width: Math.round(size * 1.7), height: Math.round(size * 0.68) });
-  } else if (r.id === 'nenhum') {
-    inner = icon('x', 22);
-  } else {
-    inner = companionImg(r.id, size);
-  }
-  return h('span', { class: 'reward-visual', 'aria-hidden': 'true' }, inner);
+/** Miniatura isométrica de um item de ambiente. */
+export function itemVisual(ambienteId, itemId, size = 48) {
+  return h('span', { class: 'reward-visual', 'aria-hidden': 'true' }, itemIcon(ambienteId, itemId, st.world(), { size, dark: isDark() }));
+}
+
+/** "Faltam 2 h 10 min" ou "Nível 8" para o rótulo de um item. */
+export function itemRule(item) {
+  return item.kind === 'ritmo' ? `Nível ${item.level} (ritmo)` : `${String(item.hours).replace('.', ',')} h de estudo (fixo)`;
 }
 
 export function themeBadge(theme) {

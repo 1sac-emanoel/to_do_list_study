@@ -5,15 +5,19 @@ import { clear } from './dom.js';
 import { icon } from './icons.js';
 import { applyMode, getMode, isDark, setMode } from './mode.js';
 import { bannerURL } from './pixel/scenes.js';
+import { applyTheme } from './theme.js';
 import { fmtHMS, dateKey } from './engine.js';
+import * as G from './pixel/geometry.js';
 import * as home from './views/home.js';
 import * as tasks from './views/tasks.js';
 import * as trail from './views/trail.js';
 import * as progress from './views/progress.js';
 import * as profile from './views/profile.js';
+import * as ambiente from './views/ambiente.js';
+import * as group from './views/group.js';
 import { openOnboarding } from './views/onboarding.js';
 
-const ROUTES = { inicio: home, tarefas: tasks, trilha: trail, progresso: progress, perfil: profile };
+const ROUTES = { inicio: home, tarefas: tasks, trilha: trail, progresso: progress, perfil: profile, ambiente, grupo: group };
 
 let shown = null;
 let lastDay = null;
@@ -46,19 +50,18 @@ function paintModeToggle() {
 function applyAppearance() {
   const { timer } = st.getState();
   const d = st.derived();
-  const eq = st.effectiveEquipped(d.level.level);
   const body = document.body;
-  body.dataset.palette = eq.palette;
-  body.dataset.bg = eq.background;
+  const world = st.world();
+  applyTheme(world.id, isDark());
 
-  // cenário do cabeçalho: faixa em pixel art da região escolhida
-  const key = `${eq.background}|${isDark() ? 1 : 0}`;
+  // cenário do cabeçalho: faixa em pixel art da região onde a pessoa está na trilha
+  const rules = st.getRules();
+  const zone = rules.zones[G.zoneOfLevel(d.level.level)];
+  const key = `${zone.id}|${world.id}|${isDark() ? 1 : 0}`;
   if (key !== heroKey) {
     heroKey = key;
-    body.style.setProperty('--hero-img', `url(${bannerURL(eq.background, isDark())})`);
+    body.style.setProperty('--hero-img', `url(${bannerURL(zone.id, isDark(), world)})`);
   }
-  const surface = getComputedStyle(body).getPropertyValue('--surface').trim();
-  if (surface) document.querySelector('meta[name="theme-color"]').setAttribute('content', surface);
 
   const chip = document.getElementById('level-chip');
   chip.textContent = '';
@@ -130,6 +133,13 @@ async function syncWakeLock() {
   } catch { /* o navegador pode negar; o cronômetro funciona do mesmo jeito */ }
 }
 
+// Co-op: manda o tempo da semana ao grupo (no máximo uma vez a cada 20 s, sem redesenhar em laço).
+let groupTimer = null;
+function scheduleGroup(ms = 4000) {
+  clearTimeout(groupTimer);
+  groupTimer = setTimeout(() => { group.groupSync({ quiet: true }); }, ms);
+}
+
 // ---------------------------------------------------------------- início
 async function boot() {
   applyMode();
@@ -143,14 +153,14 @@ async function boot() {
     requestRender();
     syncWakeLock();
     const u = st.getState().updatedAt;
-    if (u !== lastUpdated) { lastUpdated = u; scheduleSync(); }
+    if (u !== lastUpdated) { lastUpdated = u; scheduleSync(); scheduleGroup(); }
   });
   window.addEventListener('hashchange', requestRender);
   window.addEventListener('studyquest:rerender', requestRender);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') { tick(); syncWakeLock(); scheduleSync(500); }
+    if (document.visibilityState === 'visible') { tick(); syncWakeLock(); scheduleSync(500); scheduleGroup(1500); }
   });
-  window.addEventListener('online', () => scheduleSync(500));
+  window.addEventListener('online', () => { scheduleSync(500); scheduleGroup(1500); });
 
   render();
   setInterval(tick, 250);
@@ -162,6 +172,7 @@ async function boot() {
     if (!st.getState().profile.onboarded) openOnboarding(() => { location.hash = '#/inicio'; });
   } else {
     syncNow({ quiet: true });
+    scheduleGroup(2500);
   }
 
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.Capacitor) {

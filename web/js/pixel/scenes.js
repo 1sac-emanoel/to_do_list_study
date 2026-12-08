@@ -2,6 +2,8 @@
 // O desenho é determinístico (mesma região = mesma paisagem) e vive num canvas pequeno
 // (120 px de largura) que o CSS amplia com image-rendering: pixelated.
 
+import { SIG } from './props.js';
+
 // ------------------------------------------------------------------ utilidades
 const rngFrom = (seed) => {
   let a = seed | 0;
@@ -119,6 +121,36 @@ const P = {
     flowers: ['#d9b04a', '#9a3040', '#3f7fb0', '#5e8c1f'],
   },
 };
+
+// ---- tema literário: o chão de cada região muda de matiz/saturação/luz, as estradas podem ser trocadas
+const rgbToHsl = (hexv) => {
+  const n = parseInt(hexv.slice(1), 16);
+  const r = ((n >> 16) & 255) / 255; const g = ((n >> 8) & 255) / 255; const b = (n & 255) / 255;
+  const mx = Math.max(r, g, b); const mn = Math.min(r, g, b); const l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn; const sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, sat, l];
+};
+const hslToHex = (h, sat, l) => {
+  const f = (n) => { const k = (n + h / 30) % 12; const a = sat * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return `#${[f(0), f(8), f(4)].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('')}`;
+};
+function tintHex(hexv, t) {
+  const [h, sat, l] = rgbToHsl(hexv);
+  const nh = h >= 60 && h <= 180 ? (h + t.h + 360) % 360 : h; // só os verdes mudam de matiz
+  return hslToHex(nh, Math.min(1, sat * t.s), Math.min(0.96, l * t.l));
+}
+const TINT_KEYS = ['g1', 'g2', 'gd', 'a', 'b'];
+function worldPalette(zone, world) {
+  const base = P[zone];
+  if (!world) return base;
+  const out = { ...base };
+  const t = world.tint || { h: 0, s: 1, l: 1 };
+  if (t.h || t.s !== 1 || t.l !== 1) for (const k of TINT_KEYS) if (typeof out[k] === 'string') out[k] = tintHex(out[k], t);
+  if (world.road && ['dirt', 'cobble'].includes(ROAD[zone].style)) Object.assign(out, world.road);
+  return out;
+}
 
 const toInts = (pal) => {
   const o = {};
@@ -338,6 +370,7 @@ const SCENES = {
 };
 
 // ------------------------------------------------------------------ montagem
+const DENSITY = 1.7; // mais árvores, pedras e arbustos: o fundo fica bem preenchido
 const HASH = (s) => [...s].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7);
 
 /**
@@ -346,12 +379,12 @@ const HASH = (s) => [...s].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0
  *  - fog: 0..1, névoa pontilhada para regiões ainda não alcançadas
  *  - above/below: ids das regiões vizinhas (para suavizar a fronteira)
  */
-export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark = false, fog = 0, above = null, below = null }) {
-  const pal = toInts(P[zone]);
+export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark = false, fog = 0, above = null, below = null, world = null }) {
+  const pal = toInts(worldPalette(zone, world));
   const rnd = rngFrom(HASH(zone) + seed * 977);
   const img = new Img(w, h);
 
-  paintGround(img, pal, rnd, above ? C(P[above].g1) : null, below ? C(P[below].g1) : null);
+  paintGround(img, pal, rnd, above ? C(worldPalette(above, world).g1) : null, below ? C(worldPalette(below, world).g1) : null);
 
   // máscara da estrada (+ margem) para não plantar nada em cima dela
   const near = new Uint8Array(w * h);
@@ -373,7 +406,8 @@ export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark =
     claim(x, y, bw, bh) { for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) taken[(y - j) * w + x + i] = 1; },
     queue: [],
     props(list) {
-      for (const [name, count] of list) {
+      for (const [name, base] of list) {
+        const count = Math.round(base * DENSITY);
         if (!count || !PROPS[name]) continue;
         const rows = PROPS[name];
         const bw = rows[0].length;
@@ -399,6 +433,45 @@ export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark =
         this.claim(x, y, bw, bh);
         this.queue.push({ name, x: x + (bw >> 1), y, flip: false });
         return;
+      }
+    },
+    tufts(n) {
+      // tufos de capim/pedrinhas para o chão não ficar liso
+      for (let i = 0; i < n; i++) {
+        const x = 1 + Math.floor(rnd() * (w - 3));
+        const y = 2 + Math.floor(rnd() * (h - 4));
+        const k = y * w + x;
+        if (near[k] || taken[k]) continue;
+        img.set(x, y, pal.gd); img.set(x + 1, y, pal.g2);
+        if (rnd() < 0.5) { img.set(x, y - 1, pal.gd); img.set(x + 1, y - 2 + (rnd() < 0.5 ? 1 : 0), pal.g2); }
+      }
+    },
+    pebbles(n) {
+      for (let i = 0; i < n; i++) {
+        const x = 1 + Math.floor(rnd() * (w - 3));
+        const y = 2 + Math.floor(rnd() * (h - 4));
+        if (near[y * w + x] || taken[y * w + x]) continue;
+        img.set(x, y, pal.r); img.set(x + 1, y, pal.R !== undefined ? pal.R : pal.r);
+      }
+    },
+    sig(list) {
+      // objetos assinatura do tema literário
+      for (const [name, base] of list) {
+        const count = Math.max(1, Math.round(base * 1.25));
+        const def = SIG[name];
+        const rows = PROPS[name];
+        const bw = def ? def.w : rows ? rows[0].length : 0;
+        const bh = def ? def.h : rows ? rows.length : 0;
+        if (!bw) continue;
+        for (let n = 0, placed = 0; n < count * 30 && placed < count; n++) {
+          const x = 2 + Math.floor(rnd() * (w - bw - 4));
+          const y = bh + 2 + Math.floor(rnd() * (h - bh - 4));
+          if (!this.free(x, y, bw, bh)) continue;
+          this.claim(x, y, bw, bh);
+          if (def) this.queue.push({ sig: name, x: x + (bw >> 1), y, w: bw });
+          else this.queue.push({ name, x: x + (bw >> 1), y, flip: rnd() < 0.5 });
+          placed++;
+        }
       }
     },
     flowers(n) {
@@ -515,6 +588,9 @@ export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark =
   };
 
   SCENES[zone](img, pal, helpers);
+  helpers.tufts(Math.round(w * h * 0.0075));
+  helpers.pebbles(Math.round(w * h * 0.0016));
+  if (world && world.props) helpers.sig(world.props);
 
   // estrada por cima do chão e do relevo
   paintRoad(img, zone, pal, path, rnd);
@@ -523,6 +599,11 @@ export function paintScene({ zone, w = 120, h = 170, path = [], seed = 1, dark =
   helpers.queue.sort((a, b) => (a.by || a.y) - (b.by || b.y));
   for (const it of helpers.queue) {
     if (it.mountain) { mountain(img, it.cx, it.by, it.mw, it.mh, pal); continue; }
+    if (it.sig) {
+      for (let i = -(it.w >> 1); i <= (it.w >> 1); i++) img.set(it.x + i, it.y + 1, mix(img.get(it.x + i, it.y + 1), pal.k, 0.3));
+      SIG[it.sig].draw(img, it.x, it.y, C);
+      continue;
+    }
     const extra = { flip: it.flip };
     if (it.name === 'shelf') {
       const spines = ['#9a3040', '#3f7fb0', '#5e8c1f', '#d9b04a', '#7a3fb0', '#d9d0b8'];
@@ -581,14 +662,14 @@ export const ZONE_IDS = Object.keys(P);
 const bannerCache = new Map();
 
 /** Imagem panorâmica (data URL) de uma região, usada como cenário do cabeçalho. */
-export function bannerURL(zone, dark = false) {
-  const key = `${zone}|${dark ? 1 : 0}`;
+export function bannerURL(zone, dark = false, world = null) {
+  const key = `${zone}|${dark ? 1 : 0}|${world ? world.id : ''}`;
   if (bannerCache.has(key)) return bannerCache.get(key);
   const w = 120; const h = 48;
   const path = [];
   for (let x = -6; x <= w + 6; x += 2) path.push({ x, y: h * 0.62 + Math.sin(x * 0.07 + 1) * 5 });
   // estrada horizontal: troca x/y só na estrada usando os mesmos pontos
-  const canvas = paintScene({ zone, w, h, path, seed: 7, dark });
+  const canvas = paintScene({ zone, w, h, path, seed: 7, dark, world });
   const url = canvas.toDataURL('image/png');
   bannerCache.set(key, url);
   return url;

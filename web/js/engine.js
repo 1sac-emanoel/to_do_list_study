@@ -33,10 +33,18 @@ export function totalsByDate(sessions) {
   return out;
 }
 
-/** Segundos acumulados para ALCANÇAR o nível (fórmula triangular; passo em horas). */
-export const secNeeded = (level, stepHours = 1) => (stepHours * 3600 * level * (level - 1)) / 2;
+/**
+ * Segundos acumulados para ALCANÇAR o nível: passo × 3600 × (N−1)^1,5.
+ * Cresce mais devagar que a fórmula antiga (triangular): com o passo padrão de
+ * 0,5 h, o nível 10 chega em ~13,5 h e o 50 em ~171 h. n·√n usa só operações
+ * exatas do IEEE, então o resultado é idêntico ao do Python.
+ */
+export const secNeeded = (level, stepHours = 0.5) => {
+  const n = Math.max(0, level - 1);
+  return Math.floor(stepHours * 3600 * n * Math.sqrt(n) + 0.5);
+};
 
-export function levelInfo(totalSec, stepHours = 1, maxLevel = 50) {
+export function levelInfo(totalSec, stepHours = 0.5, maxLevel = 50) {
   let level = 1;
   while (level < maxLevel && totalSec >= secNeeded(level + 1, stepHours)) level++;
   const current = secNeeded(level, stepHours);
@@ -159,3 +167,6 @@ export function fmtRemaining(hours) {
 export function fmtHours(h) {
   return `${(Math.round(h * 10) / 10).toString().replace('.', ',')}h`;
 }
+
+/** Segunda-feira da semana de `key` (YYYY-MM-DD). A semana do modo cooperativo vai de segunda a domingo. */
+export const weekStart = (key) => addDays(key, -weekdayMon0(key));

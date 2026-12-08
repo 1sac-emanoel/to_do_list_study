@@ -1,162 +1,186 @@
 {
-  "version": 2,
+  "version": 3,
   "maxLevel": 50,
   "levelsPerZone": 5,
+  "curve": {
+    "exponent": 1.5,
+    "note": "segundos para o nível N = passo × 3600 × (N−1)^1,5"
+  },
   "defaults": {
     "dailyGoalMin": 120,
     "minStreakMin": 15,
-    "hoursPerLevel": 1
+    "hoursPerLevel": 0.5
   },
-  "themes": [
-    { "id": "matematica", "name": "Matemática", "icon": "sigma", "color": "#7C3AED" },
-    { "id": "portugues", "name": "Português e Redação", "icon": "pen", "color": "#C2307A" },
-    { "id": "idiomas", "name": "Idiomas", "icon": "globe", "color": "#0E7FB5" },
-    { "id": "ciencias", "name": "Ciências da Natureza", "icon": "flask", "color": "#0F9488" },
-    { "id": "humanas", "name": "Humanas", "icon": "landmark", "color": "#B7791F" },
-    { "id": "programacao", "name": "Programação", "icon": "code", "color": "#4F46E5" },
-    { "id": "concursos", "name": "Concursos e Vestibular", "icon": "target", "color": "#D13D3D" },
-    { "id": "leitura", "name": "Leitura e Resumos", "icon": "book", "color": "#5E8C1F" }
-  ],
-  "titles": [
-    { "fromLevel": 1, "name": "Viajante" },
-    { "fromLevel": 3, "name": "Arqueiro" },
-    { "fromLevel": 6, "name": "Aprendiz" },
-    { "fromLevel": 9, "name": "Conjurador" },
-    { "fromLevel": 11, "name": "Guardião do Rio" },
-    { "fromLevel": 16, "name": "Escalador" },
-    { "fromLevel": 21, "name": "Domador de Dragões" },
-    { "fromLevel": 26, "name": "Andarilho das Nuvens" },
-    { "fromLevel": 31, "name": "Mestre das Runas" },
-    { "fromLevel": 36, "name": "Sábio do Gelo" },
-    { "fromLevel": 41, "name": "Guardião das Estrelas" },
-    { "fromLevel": 46, "name": "Bibliotecário" },
-    { "fromLevel": 50, "name": "Lenda Viva" }
-  ],
-  "rewardKinds": {
-    "palette": "Cores do app",
-    "frame": "Molduras do avatar",
-    "background": "Cenários do cabeçalho",
-    "companion": "Companheiros"
-  },
-  "zones": [
+  "paces": [
     {
-      "id": "floresta", "name": "Floresta dos Arqueiros", "tagline": "Toda jornada começa numa trilha de pedras", "tier": 1,
-      "npcs": [
-        { "sprite": "arqueiro", "name": "Arqueiro", "lines": ["Quem anda pela floresta com um livro na mão nunca se perde.", "A mira melhora com treino. O estudo também.", "Uma hora por dia vale mais que um dia inteiro de pressa."] }
-      ]
+      "id": "rapido",
+      "step": 0.25,
+      "name": "Rápido",
+      "hint": "níveis chegam mais depressa"
     },
     {
-      "id": "academia", "name": "Academia dos Arcanos", "tagline": "Torres, corujas e muito pergaminho", "tier": 1,
-      "npcs": [
-        { "sprite": "coruja", "name": "Coruja da Torre", "lines": ["Hu-hu! A sabedoria vem em pequenas doses diárias.", "Revisar hoje é lembrar amanhã.", "Os grifos só voam para quem sobe um degrau de cada vez."] }
-      ]
+      "id": "equilibrado",
+      "step": 0.5,
+      "name": "Equilibrado",
+      "hint": "o padrão"
     },
     {
-      "id": "rio", "name": "Rio das Fadas", "tagline": "Aqui o caminho é feito de água", "tier": 2,
-      "npcs": [
-        { "sprite": "fada", "name": "Fada do Rio", "lines": ["Pule de pedra em pedra: um nível de cada vez.", "A água não tem pressa e mesmo assim chega ao mar.", "Descansar também faz parte da travessia."] },
-        { "sprite": "sapo", "name": "Sapo Sábio", "lines": ["Croac! Anote a dúvida antes que ela pule embora.", "Quem explica em voz alta aprende duas vezes."] }
-      ]
-    },
-    {
-      "id": "montanha", "name": "Montanha dos Ogros", "tagline": "Pedras no caminho, e ogros nem tão bravos", "tier": 2,
-      "npcs": [
-        { "sprite": "ogro", "name": "Ogro Rabugento", "lines": ["Grrr... Passe! Mas só se estudou hoje.", "Montanha alta se escala devagar. Respire.", "Eu assusto, mas só quem não treina."] }
-      ]
-    },
-    {
-      "id": "vale", "name": "Vale dos Dragões", "tagline": "Brasas, cinzas e escamas", "tier": 3,
-      "npcs": [
-        { "sprite": "dragao", "name": "Dragão Filhote", "lines": ["Fogo é só energia. Foco também!", "Guardo tesouros: os seus streaks, por exemplo.", "Uma ofensiva viva é mais quente que qualquer lava."] },
-        { "sprite": "mago", "name": "Domador", "lines": ["Domar um dragão e uma rotina pedem a mesma coisa: constância."] }
-      ]
-    },
-    {
-      "id": "nuvens", "name": "Reino das Nuvens", "tagline": "O céu também tem trilhas", "tier": 3,
-      "npcs": [
-        { "sprite": "unicornio", "name": "Unicórnio", "lines": ["Daqui de cima, cada hora estudada parece uma estrela.", "Sonhar é bom. Sonhar com o caderno aberto é melhor.", "Seu ritmo é só seu."] },
-        { "sprite": "fada", "name": "Fada das Nuvens", "lines": ["Cuidado com a distração: ela é feita de vento."] }
-      ]
-    },
-    {
-      "id": "cristal", "name": "Minas de Cristal", "tagline": "Escuro por fora, brilhante por dentro", "tier": 4,
-      "npcs": [
-        { "sprite": "gnomo", "name": "Gnomo Mineiro", "lines": ["Cavar fundo exige pausas e uma boa lanterna.", "Cada resumo é uma gema polida.", "Achei uma dica: estude o difícil primeiro."], "tips": ["Alterne 25 min de foco com 5 min de pausa.", "Explique o conteúdo como se ensinasse a um amigo.", "Errar nos exercícios é achar a veia certa do cristal."] },
-        { "sprite": "sapo", "name": "Sapo das Cavernas", "lines": ["Croac. Aqui dentro o eco repete o que você revisa."] }
-      ]
-    },
-    {
-      "id": "gelo", "name": "Picos Gelados", "tagline": "Silêncio, neve e concentração", "tier": 4,
-      "npcs": [
-        { "sprite": "yeti", "name": "Yeti Gentil", "lines": ["Frio lá fora, foco aqui dentro.", "Pegadas na neve mostram quem não desistiu.", "Beba água. Até o gelo derrete sem ela."], "tips": ["Deixe o celular longe durante o estudo.", "Planeje a sessão de amanhã antes de dormir.", "Revise em intervalos: 1 dia, 1 semana, 1 mês."] },
-        { "sprite": "coruja", "name": "Coruja Branca", "lines": ["Hu. A noite é boa para revisar, não para virar a madrugada."] }
-      ]
-    },
-    {
-      "id": "estrelas", "name": "Bosque das Estrelas", "tagline": "Vaga-lumes e constelações", "tier": 5,
-      "npcs": [
-        { "sprite": "fenix", "name": "Fênix", "lines": ["Renascer é recomeçar sem culpa. Perdeu um dia? Volte hoje.", "Cada ofensiva é uma pena de fogo."], "tips": ["Recomeçar pequeno vale mais que esperar o dia perfeito.", "Comece pela tarefa mais curta para pegar embalo.", "Termine cada sessão anotando o próximo passo."] },
-        { "sprite": "arqueiro", "name": "Arqueiro Noturno", "lines": ["Mirei nas estrelas e acertei o hábito."], "tips": ["Escolha um horário fixo para estudar.", "Marque a tarefa como feita: o cérebro adora esse sinal."] },
-        { "sprite": "unicornio", "name": "Unicórnio Prateado", "lines": ["Quem chegou até aqui merece um brinde de silêncio."] }
-      ]
-    },
-    {
-      "id": "biblioteca", "name": "Biblioteca Infinita", "tagline": "Todas as histórias, em todos os andares", "tier": 5,
-      "npcs": [
-        { "sprite": "tomo", "name": "Tomo Falante", "lines": ["Cada página virada é um nível conquistado.", "Você já é parte da história. Continue escrevendo.", "Sempre há mais um livro, e mais uma hora."], "tips": ["Releia suas anotações antes de dormir.", "Resuma em 5 linhas o que aprendeu hoje.", "Ensine alguém: é o melhor teste de memória."] },
-        { "sprite": "mago", "name": "Arquimago", "lines": ["Um grande mago é só alguém que não parou de estudar."], "tips": ["Misture temas: o cérebro conecta ideias diferentes."] },
-        { "sprite": "coruja", "name": "Coruja Guardiã", "lines": ["Hu-hu! Bem-vindo ao último andar."] }
-      ]
+      "id": "calmo",
+      "step": 1,
+      "name": "Calmo",
+      "hint": "níveis mais espaçados"
     }
   ],
-  "rewards": [
-    { "id": "pergaminho", "kind": "palette", "name": "Pergaminho", "level": 1, "zone": "floresta" },
-    { "id": "floresta", "kind": "palette", "name": "Floresta Encantada", "level": 3, "zone": "floresta" },
-    { "id": "grimorio", "kind": "palette", "name": "Grimório", "level": 9, "zone": "academia" },
-    { "id": "aurora", "kind": "palette", "name": "Aurora Boreal", "level": 36, "zone": "gelo" },
-
-    { "id": "nenhuma", "kind": "frame", "name": "Sem moldura", "level": 1 },
-    { "id": "hera", "kind": "frame", "name": "Hera da floresta", "level": 5, "zone": "floresta" },
-    { "id": "runas", "kind": "frame", "name": "Círculo de runas", "level": 10, "zone": "academia" },
-    { "id": "espuma", "kind": "frame", "name": "Espuma do rio", "level": 15, "zone": "rio" },
-    { "id": "pedra", "kind": "frame", "name": "Rocha da montanha", "level": 20, "zone": "montanha" },
-    { "id": "brasas", "kind": "frame", "name": "Brasas do vale", "level": 25, "zone": "vale" },
-    { "id": "nuvem", "kind": "frame", "name": "Aro de nuvens", "level": 30, "zone": "nuvens" },
-    { "id": "gema", "kind": "frame", "name": "Gema lapidada", "level": 35, "zone": "cristal" },
-    { "id": "gelo", "kind": "frame", "name": "Cristal de gelo", "level": 40, "zone": "gelo" },
-    { "id": "estelar", "kind": "frame", "name": "Constelação", "level": 45, "zone": "estrelas" },
-    { "id": "tinta", "kind": "frame", "name": "Moldura de tinta e ouro", "level": 50, "zone": "biblioteca" },
-
-    { "id": "floresta", "kind": "background", "name": "Floresta dos Arqueiros", "level": 1, "zone": "floresta" },
-    { "id": "academia", "kind": "background", "name": "Academia dos Arcanos", "level": 6, "zone": "academia" },
-    { "id": "rio", "kind": "background", "name": "Rio das Fadas", "level": 11, "zone": "rio" },
-    { "id": "montanha", "kind": "background", "name": "Montanha dos Ogros", "level": 16, "zone": "montanha" },
-    { "id": "vale", "kind": "background", "name": "Vale dos Dragões", "level": 21, "zone": "vale" },
-    { "id": "nuvens", "kind": "background", "name": "Reino das Nuvens", "level": 26, "zone": "nuvens" },
-    { "id": "cristal", "kind": "background", "name": "Minas de Cristal", "level": 31, "zone": "cristal" },
-    { "id": "gelo", "kind": "background", "name": "Picos Gelados", "level": 36, "zone": "gelo" },
-    { "id": "estrelas", "kind": "background", "name": "Bosque das Estrelas", "level": 41, "zone": "estrelas" },
-    { "id": "biblioteca", "kind": "background", "name": "Biblioteca Infinita", "level": 46, "zone": "biblioteca" },
-
-    { "id": "nenhum", "kind": "companion", "name": "Sem companheiro", "level": 1 },
-    { "id": "arqueiro", "kind": "companion", "name": "Arqueiro", "level": 2, "zone": "floresta" },
-    { "id": "coruja", "kind": "companion", "name": "Coruja", "level": 7, "zone": "academia" },
-    { "id": "grifo", "kind": "companion", "name": "Grifo", "level": 10, "zone": "academia" },
-    { "id": "fada", "kind": "companion", "name": "Fada do rio", "level": 12, "zone": "rio" },
-    { "id": "sapo", "kind": "companion", "name": "Sapo sábio", "level": 14, "zone": "rio" },
-    { "id": "ogro", "kind": "companion", "name": "Ogro gentil", "level": 18, "zone": "montanha" },
-    { "id": "dragao", "kind": "companion", "name": "Dragãozinho", "level": 24, "zone": "vale" },
-    { "id": "unicornio", "kind": "companion", "name": "Unicórnio", "level": 28, "zone": "nuvens" },
-    { "id": "gnomo", "kind": "companion", "name": "Gnomo mineiro", "level": 33, "zone": "cristal" },
-    { "id": "yeti", "kind": "companion", "name": "Yeti gentil", "level": 38, "zone": "gelo" },
-    { "id": "fenix", "kind": "companion", "name": "Fênix", "level": 44, "zone": "estrelas" },
-    { "id": "mago", "kind": "companion", "name": "Arquimago", "level": 48, "zone": "biblioteca" },
-    { "id": "tomo", "kind": "companion", "name": "Tomo falante", "level": 50, "zone": "biblioteca" }
+  "coop": {
+    "minLevel": 8,
+    "goalOptions": [
+      10,
+      20,
+      30,
+      50
+    ],
+    "maxMembers": 8
+  },
+  "themes": [
+    {
+      "id": "matematica",
+      "name": "Matemática",
+      "icon": "sigma",
+      "color": "#7C3AED"
+    },
+    {
+      "id": "portugues",
+      "name": "Português e Redação",
+      "icon": "pen",
+      "color": "#C2307A"
+    },
+    {
+      "id": "idiomas",
+      "name": "Idiomas",
+      "icon": "globe",
+      "color": "#0E7FB5"
+    },
+    {
+      "id": "ciencias",
+      "name": "Ciências da Natureza",
+      "icon": "flask",
+      "color": "#0F9488"
+    },
+    {
+      "id": "humanas",
+      "name": "Humanas",
+      "icon": "landmark",
+      "color": "#B7791F"
+    },
+    {
+      "id": "programacao",
+      "name": "Programação",
+      "icon": "code",
+      "color": "#4F46E5"
+    },
+    {
+      "id": "concursos",
+      "name": "Concursos e Vestibular",
+      "icon": "target",
+      "color": "#D13D3D"
+    },
+    {
+      "id": "leitura",
+      "name": "Leitura e Resumos",
+      "icon": "book",
+      "color": "#5E8C1F"
+    }
   ],
-  "legacy": {
-    "palette": { "violeta": "pergaminho", "orquidea": "pergaminho", "crepusculo": "pergaminho", "nebulosa": "pergaminho" },
-    "frame": { "anel-lilas": "hera", "dourada": "runas", "arco-iris": "espuma", "cristal": "gema" },
-    "background": { "liso": "floresta", "aurora": "floresta", "estrelas": "floresta", "ondas": "floresta", "galaxia": "floresta" },
-    "companion": { "coruja": "coruja", "dragao": "dragao", "unicornio": "unicornio" }
-  }
+  "titles": [
+    {
+      "fromLevel": 1,
+      "name": "Aprendiz"
+    },
+    {
+      "fromLevel": 5,
+      "name": "Explorador"
+    },
+    {
+      "fromLevel": 10,
+      "name": "Aventureiro"
+    },
+    {
+      "fromLevel": 18,
+      "name": "Veterano"
+    },
+    {
+      "fromLevel": 28,
+      "name": "Mestre"
+    },
+    {
+      "fromLevel": 40,
+      "name": "Grão-Mestre"
+    },
+    {
+      "fromLevel": 50,
+      "name": "Lenda Viva"
+    }
+  ],
+  "zones": [
+    {
+      "id": "floresta",
+      "name": "Floresta",
+      "tagline": "Toda jornada começa numa trilha",
+      "tier": 1
+    },
+    {
+      "id": "academia",
+      "name": "Colinas e Torres",
+      "tagline": "Pedra, pergaminho e muita curiosidade",
+      "tier": 1
+    },
+    {
+      "id": "rio",
+      "name": "Rio",
+      "tagline": "Aqui o caminho é feito de água",
+      "tier": 2
+    },
+    {
+      "id": "montanha",
+      "name": "Montanha",
+      "tagline": "Pedras no caminho e gente de bom coração",
+      "tier": 2
+    },
+    {
+      "id": "vale",
+      "name": "Vale das Brasas",
+      "tagline": "Brasas, cinzas e escamas",
+      "tier": 3
+    },
+    {
+      "id": "nuvens",
+      "name": "Reino das Nuvens",
+      "tagline": "O céu também tem trilhas",
+      "tier": 3
+    },
+    {
+      "id": "cristal",
+      "name": "Minas de Cristal",
+      "tagline": "Escuro por fora, brilhante por dentro",
+      "tier": 4
+    },
+    {
+      "id": "gelo",
+      "name": "Picos Gelados",
+      "tagline": "Silêncio, neve e concentração",
+      "tier": 4
+    },
+    {
+      "id": "estrelas",
+      "name": "Bosque das Estrelas",
+      "tagline": "Vaga-lumes e constelações",
+      "tier": 5
+    },
+    {
+      "id": "biblioteca",
+      "name": "Biblioteca Infinita",
+      "tagline": "Todas as histórias, em todos os andares",
+      "tier": 5
+    }
+  ]
 }

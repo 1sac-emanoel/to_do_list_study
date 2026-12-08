@@ -39,8 +39,12 @@ async function request(base, path, { method = 'GET', body, timeout = 6000 } = {}
       headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Token': token } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 401) throw Object.assign(new Error('Token inválido'), { code: 401 });
-    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    if (res.status === 401) throw Object.assign(new Error('Token inválido'), { code: 401, status: 401 });
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).detail; } catch { /* sem corpo */ }
+      throw Object.assign(new Error(typeof detail === 'string' && detail ? detail : `Erro ${res.status}`), { status: res.status });
+    }
     return await res.json();
   } finally {
     clearTimeout(t);
@@ -109,4 +113,22 @@ export async function testServer(url) {
   const base = url.trim().replace(/\/+$/, '');
   const info = await request(base, '/api/health', { timeout: 4000 });
   return info;
+}
+
+/**
+ * Chamada ao servidor para recursos que precisam dele (modo cooperativo).
+ * Erros: code 'noserver' (nada configurado), 'offline' (ninguém respondeu) ou o status HTTP com a mensagem do servidor.
+ */
+export async function serverCall(path, opts = {}) {
+  const bases = candidates();
+  if (!bases.length) throw Object.assign(new Error('Nenhum servidor configurado'), { code: 'noserver' });
+  for (const base of bases) {
+    try {
+      await request(base, '/api/health', { timeout: 2500 });
+    } catch {
+      continue;
+    }
+    return request(base, path, opts); // erro do servidor (422, 404, 409…) sobe com a mensagem dele
+  }
+  throw Object.assign(new Error('Servidor fora do ar'), { code: 'offline' });
 }

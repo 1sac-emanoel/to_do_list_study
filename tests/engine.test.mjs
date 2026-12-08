@@ -39,14 +39,17 @@ for (const c of cases) {
   });
 }
 
-test('limiares de nível com passo de 1 h', () => {
-  assert.equal(secNeeded(2) / 3600, 1);
-  assert.equal(secNeeded(3) / 3600, 3);
-  assert.equal(secNeeded(10) / 3600, 45);
-  assert.equal(levelInfo(3599).level, 1);
-  assert.equal(levelInfo(3600).level, 2);
-  assert.equal(levelInfo(3 * 3600 - 1).level, 2);
-  assert.equal(levelInfo(3 * 3600).level, 3);
+test('limiares de nível (curva (N−1)^1,5)', () => {
+  assert.equal(secNeeded(1), 0);
+  assert.equal(secNeeded(2, 1) / 3600, 1);
+  assert.equal(secNeeded(5, 1) / 3600, 8);
+  assert.equal(secNeeded(50, 0.5) / 3600, 171.5);
+  assert.equal(levelInfo(0.5 * 3600 - 1).level, 1);
+  assert.equal(levelInfo(0.5 * 3600).level, 2);
+  assert.equal(levelInfo(13.5 * 3600 - 1).level, 9);
+  assert.equal(levelInfo(13.5 * 3600).level, 10);
+  assert.equal(levelInfo(1e9).level, 50);
+  assert.ok(Number.isInteger(secNeeded(17, 0.5)));
 });
 
 test('datas e formatação', () => {
@@ -62,4 +65,12 @@ test('datas e formatação', () => {
   assert.equal(fmtRemaining(0.002), '1 min');
   assert.equal(fmtRemaining(0.5), '30 min');
   assert.equal(fmtRemaining(2.5), '2,5h');
+});
+
+test('weekStart: semana de segunda a domingo', async () => {
+  const { weekStart } = await import('../web/js/engine.js');
+  assert.equal(weekStart('2026-12-07'), '2026-12-07'); // segunda
+  assert.equal(weekStart('2026-12-13'), '2026-12-07'); // domingo
+  assert.equal(weekStart('2026-12-14'), '2026-12-14');
+  assert.equal(weekStart('2027-01-01'), '2026-12-28'); // vira o ano
 });

@@ -14,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .engine import load_rules, report
-from .store import Store
+from .store import GroupError, Store
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB = ROOT / "data" / "studyquest.db"
@@ -66,6 +66,33 @@ def create_app(db_path: str | Path | None = None,
         if today is not None and not DATE_RE.match(today):
             raise HTTPException(status_code=422, detail="today deve ser YYYY-MM-DD")
         return report(store.load(), today or date.today().isoformat(), rules)
+
+    # ----- modo cooperativo: grupos de estudo com meta semanal compartilhada
+    def group_call(fn, *args):
+        try:
+            return fn(*args)
+        except GroupError as err:
+            raise HTTPException(status_code=err.status, detail=err.message) from err
+
+    @app.post("/api/group", dependencies=[Depends(check_token)])
+    def group_create(payload: dict = Body(...)) -> dict:
+        return group_call(store.group_create, payload)
+
+    @app.post("/api/group/{code}/join", dependencies=[Depends(check_token)])
+    def group_join(code: str, payload: dict = Body(...)) -> dict:
+        return group_call(store.group_join, code, payload)
+
+    @app.post("/api/group/{code}/report", dependencies=[Depends(check_token)])
+    def group_report(code: str, payload: dict = Body(...)) -> dict:
+        return group_call(store.group_report, code, payload)
+
+    @app.post("/api/group/{code}/leave", dependencies=[Depends(check_token)])
+    def group_leave(code: str, payload: dict = Body(...)) -> dict:
+        return group_call(store.group_leave, code, payload)
+
+    @app.get("/api/group/{code}", dependencies=[Depends(check_token)])
+    def group_get(code: str, week: str | None = Query(default=None)) -> dict:
+        return group_call(store.group_get, code, week)
 
     # O service worker precisa ser servido sem cache para atualizar o app.
     @app.middleware("http")

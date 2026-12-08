@@ -1,12 +1,14 @@
-// Perfil: nome, temas, metas, prêmios para decorar o app, sincronização e dados.
+// Perfil: conta e tema literário, avatar, matérias, metas, tutorial, sincronização e dados.
 import { h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import * as st from '../state.js';
 import { syncNow, testServer, getSyncStatus, onSyncStatus } from '../sync.js';
 import { MODES, MODE_LABEL, getMode, setMode } from '../mode.js';
-import { avatarEl, rewardVisual, sectionTitle } from './parts.js';
-
-const STEPS = [0.5, 1, 2];
+import { applyTheme } from '../theme.js';
+import { isDark } from '../mode.js';
+import { avatarEditor, textField, validateAccount, worldPicker } from './account.js';
+import { avatarEl, sectionTitle } from './parts.js';
+import { openTutorial } from './tutorial.js';
 
 let statusEl = null;
 onSyncStatus((status) => {
@@ -21,18 +23,56 @@ const num = (v, lo, hi, fallback) => {
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fallback;
 };
 
-function identityCard(d) {
+function accountCard(d) {
   const p = st.getState().profile;
-  return h('section', { class: 'card hero-lite' },
-    h('div', { class: 'hero-row' },
-      avatarEl(76),
-      h('div', { class: 'grow' },
-        h('label', { class: 'field' }, h('span', {}, 'Seu nome'),
-          h('input', {
-            class: 'input', type: 'text', maxlength: 40, value: p.name, placeholder: 'Como quer ser chamado(a)?',
-            onChange: (e) => st.setProfile({ name: e.target.value.trim() }),
-          })),
-        h('small', { class: 'muted' }, `Nível ${d.level.level} · ${d.title}`))));
+  const draft = { name: p.name, email: p.email, phone: p.phone };
+  const box = h('section', { class: 'card hero-lite' });
+  const paint = (errors = {}) => {
+    const form = h('form', { class: 'account-form', novalidate: true, onSubmit: (e) => {
+      e.preventDefault();
+      const err = validateAccount(draft);
+      if (Object.keys(err).length) { paint(err); const first = box.querySelector('[aria-invalid="true"]'); if (first) first.focus(); return; }
+      st.setAccount(draft);
+      toast('Dados salvos.');
+      paint();
+    } },
+    textField({ id: 'acc-name', label: 'Apelido', error: errors.name, value: draft.name, maxlength: 24, autocomplete: 'nickname', onInput: (e) => { draft.name = e.target.value; } }),
+    textField({ id: 'acc-email', label: 'E-mail (opcional)', hint: 'Só para você reconhecer a conta. Não enviamos mensagens.', error: errors.email, type: 'email', inputmode: 'email', value: draft.email, autocomplete: 'email', onInput: (e) => { draft.email = e.target.value; } }),
+    textField({ id: 'acc-phone', label: 'Telefone (opcional)', error: errors.phone, type: 'tel', inputmode: 'tel', value: draft.phone, autocomplete: 'tel', onInput: (e) => { draft.phone = e.target.value; } }),
+    h('button', { class: 'btn btn-primary', type: 'submit' }, 'Salvar dados'));
+    box.replaceChildren(
+      h('div', { class: 'hero-row' }, avatarEl(76), h('div', { class: 'grow' }, h('strong', {}, p.name || 'Estudante'), h('div', { class: 'muted small' }, `Nível ${d.level.level} · ${d.title}`))),
+      form);
+  };
+  paint();
+  return box;
+}
+
+function worldCard() {
+  const p = st.getState().profile;
+  const avatar = { ...p.avatar };
+  const box = h('section', { class: 'card' });
+  const paint = (worldId) => {
+    box.replaceChildren(
+      sectionTitle('Tema literário'),
+      h('p', { class: 'muted small' }, 'Muda cores, cenários, personagens, relógio e trilha sonora. Seu progresso é mantido.'),
+      worldPicker(worldId, (id) => {
+        st.setAccount({ worldId: id });
+        applyTheme(id, isDark());
+        paint(id);
+      }),
+      h('h3', {}, 'Seu avatar'),
+      avatarEditor(worldId, avatar, (a) => st.setAccount({ avatar: a })));
+  };
+  paint(p.worldId);
+  return box;
+}
+
+function tutorialCard() {
+  return h('section', { class: 'card' },
+    sectionTitle('Tutorial'),
+    h('p', { class: 'muted small' }, 'Um filme curto, com o seu avatar e a trilha sonora do seu tema, mostra como o app funciona.'),
+    h('button', { class: 'btn', type: 'button', onClick: openTutorial }, icon('film', 18), 'Ver o tutorial'));
 }
 
 function themesCard() {
@@ -66,12 +106,12 @@ function goalsCard() {
       class: 'input', type: 'number', inputmode: 'numeric', min: 1, max: 600, step: 1, value: p.minStreakMin,
       onChange: (e) => st.setProfile({ minStreakMin: num(e.target.value, 1, 600, p.minStreakMin) }),
     })),
-    h('div', { class: 'field' }, h('span', {}, 'Horas por nível (passo)'),
-      h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Horas por nível' }, ...STEPS.map((v) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': p.hoursPerLevel === v, class: `seg${p.hoursPerLevel === v ? ' on' : ''}`,
-        onClick: () => st.setProfile({ hoursPerLevel: v }),
-      }, `${String(v).replace('.', ',')} h`))),
-      h('small', { class: 'muted' }, 'Nível 2 = 1 passo, nível 3 = 3 passos, nível 4 = 6 passos… Mudar isso recalcula seu nível atual.')));
+    h('div', { class: 'field' }, h('span', {}, 'Ritmo de subida de nível'),
+      h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Ritmo de subida de nível' }, ...st.getRules().paces.map((pc) => h('button', {
+        type: 'button', role: 'radio', 'aria-checked': p.hoursPerLevel === pc.step, class: `seg${p.hoursPerLevel === pc.step ? ' on' : ''}`,
+        onClick: () => st.setProfile({ hoursPerLevel: pc.step }),
+      }, pc.name))),
+      h('small', { class: 'muted' }, 'O ritmo muda quando os itens de nível chegam. Itens com horas fixas (como "20 h de estudo") não mudam. Trocar o ritmo recalcula seu nível atual.')));
 }
 
 function appearanceCard() {
@@ -83,28 +123,6 @@ function appearanceCard() {
       onClick: () => setMode(m),
     }, icon(m === 'auto' ? 'monitor' : m === 'claro' ? 'sun' : 'moon', 16), MODE_LABEL[m]))),
     h('p', { class: 'muted small' }, 'Automático segue o modo do seu aparelho. Esta escolha vale só neste aparelho.'));
-}
-
-function decorCard(d) {
-  const rules = st.getRules();
-  const eq = st.effectiveEquipped(d.level.level);
-  return h('section', { class: 'card' },
-    sectionTitle('Prêmios e decoração', h('span', { class: 'muted small' }, 'ganhe subindo de nível')),
-    ...Object.entries(rules.rewardKinds).map(([kind, kindName]) => h('div', { class: 'decor-group' },
-      h('h3', {}, kindName),
-      h('div', { class: 'decor-grid' }, ...st.rewardsOfKind(kind).map((r) => {
-        const unlocked = st.isUnlocked(r, d.level.level);
-        const on = eq[kind] === r.id;
-        const zone = r.zone ? rules.zones.find((z) => z.id === r.zone) : null;
-        return h('button', {
-          type: 'button', class: `decor decor-${kind}${on ? ' on' : ''}${unlocked ? '' : ' locked'}`,
-          'aria-pressed': on, disabled: !unlocked,
-          'aria-label': unlocked ? `${r.name}${on ? ' (em uso)' : ''}` : `${r.name}, bloqueado até o nível ${r.level}`,
-          onClick: () => { st.equip(kind, r.id); toast(`${r.name} equipado!`); },
-        }, rewardVisual(r, 40), h('span', { class: 'decor-name' }, r.name),
-        zone && !unlocked ? h('span', { class: 'decor-zone' }, zone.name) : null,
-        unlocked ? null : h('span', { class: 'decor-lock' }, icon('lock', 13), `Nv ${r.level}`));
-      })))));
 }
 
 function syncCard() {
@@ -187,6 +205,6 @@ function dataCard() {
 export function render(root) {
   const d = st.derived();
   root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Perfil')),
-    identityCard(d), themesCard(), goalsCard(), appearanceCard(), decorCard(d), syncCard(), dataCard(),
-    h('p', { class: 'muted small center' }, 'StudyQuest 2.0 · feito para estudar sem pressão'));
+    accountCard(d), worldCard(), themesCard(), goalsCard(), appearanceCard(), tutorialCard(), syncCard(), dataCard(),
+    h('p', { class: 'muted small center' }, 'StudyQuest 3.0 · feito para estudar sem pressão'));
 }

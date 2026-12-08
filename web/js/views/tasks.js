@@ -24,6 +24,20 @@ function taskItem(t, d) {
   const due = dueInfo(t.due, d.today, !!t.doneDate);
   const spent = d.spentByTask[t.id] || 0;
   const busy = st.getState().timer.status !== 'idle';
+  const nextPart = t.parts.find((p) => !p.done);
+  const doneParts = t.parts.filter((p) => p.done).length;
+  const partsList = t.parts.length
+    ? h('ul', { class: 'subparts', 'aria-label': `Partes de ${t.title}` }, ...t.parts.map((p) => {
+      const spentPart = d.spentByPart[p.id] || 0;
+      return h('li', { class: `subpart${p.done ? ' done' : ''}` },
+        h('button', {
+          class: 'check check-sm', 'aria-pressed': p.done, 'aria-label': `${p.done ? 'Reabrir' : 'Concluir'} parte: ${p.title}`,
+          onClick: () => { st.togglePart(t.id, p.id); },
+        }, icon('check', 13)),
+        h('span', { class: 'grow' }, p.title),
+        spentPart > 0 ? h('span', { class: 'muted small' }, fmtHM(spentPart)) : null);
+    }))
+    : null;
   return h('li', { class: `task${t.doneDate ? ' done' : ''}${due && due.late ? ' late' : ''}` },
     h('button', {
       class: 'check', 'aria-pressed': !!t.doneDate,
@@ -33,18 +47,21 @@ function taskItem(t, d) {
         if (!t.doneDate) toast('Tarefa concluída!');
       },
     }, icon('check', 16)),
-    h('button', { class: 'task-body', onClick: () => openTaskForm(t), 'aria-label': `Editar: ${t.title}` },
-      h('span', { class: 'task-title' }, t.title),
-      t.desc ? h('span', { class: 'task-desc' }, t.desc) : null,
-      h('span', { class: 'meta' },
-        themeBadge(st.themeById(t.themeId)),
-        h('span', { class: `badge prio-${t.priority}` }, PRIORITY[t.priority].label),
-        due ? h('span', { class: `badge${due.late ? ' badge-late' : ''}` }, icon('calendar', 14), due.text) : null,
-        spent > 0 ? h('span', { class: 'badge' }, icon('clock', 14), fmtHM(spent)) : null)),
+    h('div', { class: 'task-main' },
+      h('button', { class: 'task-body', onClick: () => openTaskForm(t), 'aria-label': `Editar: ${t.title}` },
+        h('span', { class: 'task-title' }, t.title),
+        t.desc ? h('span', { class: 'task-desc' }, t.desc) : null,
+        h('span', { class: 'meta' },
+          themeBadge(st.themeById(t.themeId)),
+          h('span', { class: `badge prio-${t.priority}` }, PRIORITY[t.priority].label),
+          due ? h('span', { class: `badge${due.late ? ' badge-late' : ''}` }, icon('calendar', 14), due.text) : null,
+          t.parts.length ? h('span', { class: 'badge' }, icon('list', 14), `${doneParts}/${t.parts.length} partes`) : null,
+          spent > 0 ? h('span', { class: 'badge' }, icon('clock', 14), fmtHM(spent)) : null)),
+      partsList),
     t.doneDate ? null : h('button', {
       class: 'icon-btn', 'aria-label': `Estudar: ${t.title}`, disabled: busy, title: busy ? 'Conclua o estudo atual primeiro' : 'Iniciar cronômetro',
       onClick: () => {
-        st.startTimer({ taskId: t.id, themeId: t.themeId || st.getState().timer.themeId });
+        st.startTimer({ taskId: t.id, partId: nextPart ? nextPart.id : null, themeId: t.themeId || st.getState().timer.themeId });
         location.hash = '#/inicio';
       },
     }, icon('play', 18)));
@@ -99,6 +116,7 @@ export function openTaskForm(task) {
     themeId: task ? task.themeId : (st.getState().timer.themeId || themes[0].id),
     priority: task ? task.priority : 'media',
     due: task ? task.due || '' : '',
+    parts: task ? task.parts.map((p) => ({ ...p })) : [],
   };
 
   openSheet((close) => {
@@ -123,13 +141,38 @@ export function openTaskForm(task) {
     drawPrio();
     const due = h('input', { class: 'input', type: 'date', value: draft.due, onChange: (e) => { draft.due = e.target.value; } });
 
+    // Partes do tópico: de 0 a 3 campos (o botão some quando chega a 3).
+    const partsBox = h('div', { class: 'parts-edit' });
+    const drawParts = (focusLast = false) => {
+      partsBox.replaceChildren(
+        ...draft.parts.map((p, i) => h('div', { class: 'row gap part-row' },
+          h('input', {
+            class: 'input', type: 'text', maxlength: 120, value: p.title, placeholder: `Parte ${i + 1}`, 'aria-label': `Título da parte ${i + 1}`,
+            onInput: (e) => { p.title = e.target.value; },
+          }),
+          h('button', {
+            type: 'button', class: 'icon-btn', 'aria-label': `Remover parte ${i + 1}`,
+            onClick: () => { draft.parts.splice(i, 1); drawParts(); },
+          }, icon('x', 18)))),
+        draft.parts.length < st.MAX_PARTS
+          ? h('button', {
+            type: 'button', class: 'btn btn-small', onClick: () => { draft.parts.push({ id: null, title: '', done: false }); drawParts(true); },
+          }, icon('plus', 16), draft.parts.length ? 'Adicionar outra parte' : 'Dividir em partes')
+          : h('small', { class: 'muted' }, 'Limite de 3 partes por tópico.'));
+      if (focusLast) { const inputs = partsBox.querySelectorAll('input'); if (inputs.length) inputs[inputs.length - 1].focus(); }
+    };
+    drawParts();
+
     const save = () => {
       if (!draft.title.trim()) {
         toast('Dê um título para a tarefa.');
         title.focus();
         return;
       }
-      const data = { title: draft.title.trim(), desc: draft.desc.trim(), themeId: draft.themeId || null, priority: draft.priority, due: draft.due || null };
+      const data = {
+        title: draft.title.trim(), desc: draft.desc.trim(), themeId: draft.themeId || null, priority: draft.priority, due: draft.due || null,
+        parts: draft.parts.filter((p) => p.title.trim()).slice(0, st.MAX_PARTS),
+      };
       if (task) st.updateTask(task.id, data);
       else st.addTask(data);
       close();
@@ -139,6 +182,7 @@ export function openTaskForm(task) {
     return h('form', { class: 'form', onSubmit: (e) => { e.preventDefault(); save(); } },
       h('label', { class: 'field' }, h('span', {}, 'Título'), title),
       h('label', { class: 'field' }, h('span', {}, 'Descrição'), desc),
+      h('div', { class: 'field' }, h('span', {}, 'Partes do tópico (até 3, opcional)'), partsBox),
       h('label', { class: 'field' }, h('span', {}, 'Tema'), theme),
       h('div', { class: 'field' }, h('span', {}, 'Prioridade'), prio),
       h('label', { class: 'field' }, h('span', {}, 'Prazo (opcional)'), due),

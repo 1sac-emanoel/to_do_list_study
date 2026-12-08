@@ -1,7 +1,7 @@
 # 📚 StudyQuest
 
 App de estudos que funciona no **PC e no celular**: cronômetro estilo YPT, tarefas com descrição,
-ofensivas 🔥, índice de desempenho, níveis por horas estudadas e prêmios para decorar o app.
+ofensivas 🔥, índice de desempenho, níveis por horas estudadas e ambientes para restaurar.
 Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza com o PC.
 
 - **Python** — regras de gamificação, API (FastAPI), banco SQLite, sincronização e relatório no terminal.
@@ -15,10 +15,16 @@ Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza c
 | ✅ **Tarefas** | Título, **descrição**, tema, prioridade e prazo. Cada tarefa tem botão ▶ que inicia o cronômetro já vinculado a ela, e mostra o tempo total estudado nela. |
 | 🔥 **Ofensivas** | Um dia conta quando você estuda o mínimo definido (padrão 15 min). Mostra a sequência atual, a melhor e um mapa de calor das últimas 5 semanas. |
 | 📈 **Índice de desempenho** | Nota de 0 a 100 dos últimos 7 dias, com comparação com a semana anterior (fórmula abaixo). |
-| 🏆 **Níveis e prêmios** | Sobe de nível a cada tanto de horas estudadas. Os prêmios combinam com a região da trilha onde você está: companheiros em pixel art (arqueiro, coruja, grifo, fada, dragão…), cenários do cabeçalho, molduras do avatar e cores do app. |
-| 🗺️ **Trilha** | Botão central da barra inferior: um mapa em pixel art do nível 1 ao 50, dividido em 10 regiões de 5 níveis — Floresta dos Arqueiros, Academia dos Arcanos, Rio das Fadas (o caminho vira água), Montanha dos Ogros, Vale dos Dragões, Reino das Nuvens, Minas de Cristal, Picos Gelados, Bosque das Estrelas e Biblioteca Infinita. Regiões ainda não alcançadas ficam na névoa. Os personagens interagem cada vez mais: nas primeiras regiões só falam ao toque; depois andam pelo caminho, puxam conversa, abrem diálogos com dicas de estudo e, no topo, acompanham você. |
-| 🎨 **8 temas de estudo** | Matemática, Português e Redação, Idiomas, Ciências da Natureza, Humanas, Programação, Concursos e Vestibular, Leitura e Resumos. Na primeira abertura você escolhe os seus. |
-| 🌙 **Visual** | Clima literário-fantasia em roxo + lilás, com sombreamento verde. 4 paletas (Pergaminho, Floresta Encantada, Grimório e Aurora Boreal), cada uma com **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência ou no botão do topo). Ícones só de contorno e cenários em pixel art gerados por código, sem imagens. |
+| 🏆 **Níveis** | Sobe de nível a cada tanto de horas estudadas, no ritmo que você escolher em **Perfil → Metas** (Rápido, Equilibrado ou Calmo). Os títulos mudam com o tema literário. |
+| 🧩 **Tópico em até 3 partes** | Uma tarefa pode ser dividida em no máximo 3 partes, cada uma com a sua marcação de concluída e o seu tempo de estudo. O cronômetro pode ser ligado direto em uma parte. |
+| 🏚️ **Restauração de ambientes** | Em vez de só ganhar enfeites, o estudo restaura um cômodo isométrico inteiro: o **Quarto de estudos**, a **Biblioteca abandonada** e o **Observatório espacial** começam às escuras e cada item (tapete, escrivaninha, lustre, luneta, cometa…) acende o lugar. São 3 × 8 itens. Itens de **ritmo** chegam ao subir de nível (então dependem do ritmo que você escolheu); itens de **mínimo** exigem um total fixo de horas, não importa o ritmo. |
+| 🤝 **Estudo em grupo (assíncrono)** | A partir do nível 8 você cria ou entra em um grupo (até 8 pessoas) com um código de 6 caracteres. As horas de estudo da semana (segunda a domingo) de todos somam em uma meta coletiva de 10, 20, 30 ou 50 h para **construir uma ponte** ou **vencer um chefe**. Precisa de um servidor em comum (veja “Sincronizar”). |
+| 🗺️ **Trilha** | Botão central da barra inferior: um mapa em pixel art do nível 1 ao 50, dividido em 10 regiões de 5 níveis (Floresta, Colinas e Torres, Rio, Montanha, Vale das Brasas, Reino das Nuvens, Minas de Cristal, Picos Gelados, Bosque das Estrelas e Biblioteca Infinita). O cenário, as cores e os personagens seguem o seu tema literário. Regiões ainda não alcançadas ficam na névoa. |
+| 📚 **10 temas literários** | Sherwood (Robin Hood), Maravilhas (Alice), Oz, Mosqueteiros, La Mancha (Dom Quixote), Baker Street (Sherlock Holmes), Transilvânia (Drácula), Nautilus (Vinte Mil Léguas), Ítaca (Odisseia) e Camelot (Rei Arthur). Todos são obras e personagens de **domínio público**. Cada tema muda a paleta, o formato do **relógio** (alvo, relógio de bolso, tijolo amarelo, escudo, moinho, escotilha…), os personagens, os cenários, os **ornamentos nos cantos dos cartões** e a **trilha sonora**. |
+| 🧑‍🎤 **Avatar e tutorial** | Você cria o seu avatar (pele, cabelo e penteado) com o herói do tema. O **tutorial** é um filme curto com esse avatar, legendado, com trilha sonora do tema (opcional) e que respeita “reduzir movimento”. |
+| 🔐 **Entrada** | Tela com apelido, e-mail, telefone (os dois opcionais) e tema. **Não há senha**: o perfil fica neste aparelho e, se você sincronizar, no seu servidor. Não é uma conta segura. |
+| 🎯 **Temas de estudo** | Matemática, Português e Redação, Idiomas, Ciências da Natureza, Humanas, Programação, Concursos e Vestibular, Leitura e Resumos. Você escolhe os seus. |
+| 🌙 **Visual** | Cada tema tem cores próprias em **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência ou no botão do topo). As cores são calculadas por código com contraste mínimo garantido (texto 7:1, botões e links 4,5:1). Ícones só de contorno; cenários, personagens e ambientes são gerados por código, sem imagens. |
 
 ## Rodando no PC
 
@@ -84,17 +90,24 @@ run.py                 inicia o servidor (--lan, --report)
 studyquest/            núcleo em Python
   engine.py              regras: níveis, ofensivas, índice, relatório
   store.py               SQLite + validação + mesclagem entre aparelhos
-  api.py                 API FastAPI (/api/sync, /api/state, /api/report) e arquivos do app
+  api.py                 API FastAPI (/api/sync, /api/state, /api/report, /api/group…) e arquivos do app
 web/                   o app (JavaScript puro)
-  rules.json             temas, títulos de nível e prêmios (fonte única, lida por Python e JS)
+  rules.json             matérias, ritmos, regiões, modo em grupo (fonte única, lida por Python e JS)
   js/engine.js           as mesmas regras do engine.py, para funcionar offline
   js/state.js            estado no aparelho (localStorage), cronômetro, tarefas
   js/sync.js             sincronização opcional com o servidor
-  js/views/              uma tela por arquivo (início, tarefas, trilha, progresso, perfil)
-  js/pixel/              pixel art: sprites.js (personagens 16x16), scenes.js (cenários), geometry.js (mapa)
+  js/views/              uma tela por arquivo (início, tarefas, trilha, ambiente, grupo, progresso, perfil, tutorial)
+  js/worlds.js           os 10 temas literários (cores, elenco, títulos, relógio, ornamento)
+  js/palette.js          calcula as cores de cada tema, claras e escuras, com contraste garantido
+  js/theme.js            aplica o tema na página
+  js/rewards.js          itens dos 3 ambientes e regras de desbloqueio (ritmo e mínimo)
+  js/iso.js              cômodos e itens em vetor isométrico (SVG)
+  js/dial.js             os 10 formatos de relógio
+  js/audio.js            trilha sonora de cada tema (sintetizada no aparelho, sem arquivos de áudio)
+  js/pixel/              pixel art: sprites.js (personagens), props.js (objetos), scenes.js (cenários), ornaments.js (cantos), geometry.js (mapa)
   js/icons.js            ícones de contorno
   js/mode.js             modo claro/escuro
-  css/styles.css         paletas (claras e escuras) e componentes
+  css/styles.css         componentes (as cores vêm do tema, em tempo de execução)
 tests/                 pytest + node:test (as duas implementações são comparadas)
 scripts/               gerador dos fixtures de paridade
 ```
@@ -109,7 +122,7 @@ defina `STUDYQUEST_TOKEN` antes de rodar o servidor e use o mesmo token no app.
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q                      # regras (valores calculados à mão), mesclagem e API
-node --test tests/engine.test.mjs        # confere que o JavaScript dá o mesmo resultado do Python
+node --test tests/engine.test.mjs tests/app.test.mjs   # paridade JS/Python, paletas, recompensas, trilha sonora
 ```
 
 Se mudar uma regra em `engine.py`/`engine.js`, rode `python scripts/gen_parity_fixtures.py` para
@@ -117,17 +130,19 @@ atualizar os casos de comparação.
 
 ## Personalizando
 
-Edite `web/rules.json` para trocar os 8 temas (nome, ícone, cor), os títulos de nível, as regiões (falas dos
-personagens, dicas) ou os prêmios. Um companheiro novo precisa de um sprite em `web/js/pixel/sprites.js`;
-uma moldura ou paleta nova precisa de um estilo em `web/css/styles.css`; um cenário novo, de uma paleta e de
-um pintor em `web/js/pixel/scenes.js`. Ícones de contorno: `web/js/icons.js`.
+- **Um tema novo:** acrescente um item em `web/js/worlds.js` (cores, elenco, títulos, relógio, ornamento) e os personagens que faltarem em `web/js/pixel/sprites.js`. O teste `tests/app.test.mjs` confere o contraste das cores novas.
+- **Regras:** `web/rules.json` (matérias, ritmos, regiões, falas, modo em grupo). Rode `python scripts/gen_parity_fixtures.py` se mudar a curva de níveis.
+- **Itens dos ambientes:** `web/js/rewards.js` (regra) e `web/js/iso.js` (desenho).
+- **Trilha sonora:** `web/js/audio.js` (escala, andamento e instrumentos de cada tema).
 
-As personagens e regiões são de fantasia genérica (arqueiro de floresta, academia de magia, grifo, dragão…),
-sem elementos de obras protegidas.
+Os temas usam só obras e personagens de domínio público (Robin Hood, Alice, Oz, Mosqueteiros, Dom Quixote, Sherlock Holmes, Drácula, Nemo, Odisseia, Rei Arthur), sempre com desenhos originais, nunca cópias de adaptações protegidas.
 
 ## Limitações conhecidas
 
 - Os dados do aparelho vivem no navegador/app: se limpar os dados do navegador ou desinstalar, perde tudo
   que não foi sincronizado. Use **Perfil → Exportar** para fazer backup.
 - Abrir o mesmo app em duas abas ao mesmo tempo pode fazer uma sobrescrever a outra.
+- **Não há senha nem conta segura.** O apelido, o e-mail e o telefone servem só para você se reconhecer; quem acessar o seu servidor (ou o aparelho) vê os dados. Use `STUDYQUEST_TOKEN` se expuser o servidor.
+- O estudo em grupo exige que todos usem o **mesmo servidor** (o seu PC com `--lan`, ou outro hospedado). Sem ele, o resto do app funciona normalmente.
+- A trilha sonora só toca depois de um toque na tela (regra dos navegadores) e é sintetizada no aparelho, então o timbre varia um pouco entre aparelhos.
 - O fuso horário é o do aparelho; um estudo que atravessa a meia-noite conta no dia em que começou.

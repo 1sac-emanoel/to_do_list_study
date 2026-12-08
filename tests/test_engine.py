@@ -13,38 +13,61 @@ def d(n: int) -> str:
 
 # ---------------------------------------------------------------- níveis
 @pytest.mark.parametrize("hours,level", [
-    (0, 1), (0.99, 1), (1, 2), (2.99, 2), (3, 3), (5.99, 3), (6, 4), (10, 5), (45, 10),
-    (1225, 50), (5000, 50),
+    # passo padrão de 0,5 h: nível N exige 0,5 × (N−1)^1,5 horas
+    (0, 1), (0.49, 1), (0.5, 2), (1.41, 2), (1.42, 3), (2.59, 3), (2.6, 4),
+    (13.49, 9), (13.5, 10), (171.4, 49), (171.5, 50), (5000, 50),
 ])
-def test_level_thresholds_one_hour_step(hours, level):
-    assert engine.level_info(hours * H, 1, 50)["level"] == level
+def test_level_thresholds_default_step(hours, level):
+    assert engine.level_info(hours * H, 0.5, 50)["level"] == level
+
+
+def test_level_curve_is_gentler_than_the_old_triangular_one():
+    # antes: nível 50 = 1225 h com passo de 1 h; agora, ~343 h com o mesmo passo
+    assert engine.sec_needed(50, 1) / H < 400
+    assert engine.sec_needed(50, 0.5) / H == pytest.approx(171.5, abs=0.1)
+    assert engine.sec_needed(50, 0.25) / H == pytest.approx(85.8, abs=0.1)
+
+
+def test_sec_needed_is_exact_integer_seconds():
+    assert engine.sec_needed(1) == 0
+    assert engine.sec_needed(2, 1) == 3600
+    assert engine.sec_needed(5, 1) == 8 * 3600
+    assert isinstance(engine.sec_needed(17, 0.5), int)
 
 
 def test_level_step_scales_thresholds():
-    # com passo de 2 h o nível 2 exige 2 h e o 3 exige 6 h
-    assert engine.level_info(1.9 * H, 2)["level"] == 1
-    assert engine.level_info(2 * H, 2)["level"] == 2
-    assert engine.level_info(6 * H, 2)["level"] == 3
+    # com passo de 1 h o nível 2 exige 1 h e o 5 exige 8 h
+    assert engine.level_info(0.9 * H, 1)["level"] == 1
+    assert engine.level_info(1 * H, 1)["level"] == 2
+    assert engine.level_info(8 * H, 1)["level"] == 5
 
 
 def test_level_progress_and_hours_to_next():
-    info = engine.level_info(2 * H, 1)  # nível 2 (1h) -> nível 3 (3h): metade do caminho
+    info = engine.level_info(1 * H, 1)  # nível 2 (1h) -> nível 3 (2,83h)
     assert info["level"] == 2
-    assert info["progress"] == pytest.approx(0.5)
-    assert info["hoursToNext"] == pytest.approx(1.0)
-    assert info["nextAtHours"] == pytest.approx(3.0)
+    assert info["progress"] == pytest.approx((1 * H - 3600) / (engine.sec_needed(3, 1) - 3600))
+    assert info["hoursToNext"] == pytest.approx(engine.sec_needed(3, 1) / H - 1)
+    assert info["nextAtHours"] == pytest.approx(engine.sec_needed(3, 1) / H)
 
 
 def test_max_level_is_capped():
-    info = engine.level_info(10_000 * H, 1, 50)
+    info = engine.level_info(10_000 * H, 0.5, 50)
     assert info["level"] == 50 and info["maxed"] and info["progress"] == 1
 
 
 def test_titles():
     titles = engine.load_rules()["titles"]
-    assert engine.level_title(1, titles) == "Viajante"
-    assert engine.level_title(4, titles) == "Arqueiro"
+    assert engine.level_title(1, titles) == "Aprendiz"
+    assert engine.level_title(5, titles) == "Explorador"
     assert engine.level_title(50, titles) == "Lenda Viva"
+
+
+def test_rules_shape():
+    rules = engine.load_rules()
+    assert rules["maxLevel"] == 50 and len(rules["zones"]) == 10
+    assert [p["step"] for p in rules["paces"]] == [0.25, 0.5, 1]
+    assert rules["defaults"]["hoursPerLevel"] in [p["step"] for p in rules["paces"]]
+    assert rules["coop"]["minLevel"] < 15  # liberado cedo, não no fim da trilha
 
 
 # ---------------------------------------------------------------- ofensivas
@@ -155,7 +178,7 @@ def test_report_summary():
     state = {"profile": {"dailyGoalMin": 60, "minStreakMin": 15}, "sessions": sessions, "tasks": []}
     r = engine.report(state, TODAY)
     assert r["totalHours"] == 3.5
-    assert r["level"]["level"] == 3  # 3,5 h acumuladas: nível 3 começa em 3 h
+    assert r["level"]["level"] == 4  # 3,5 h: o nível 4 começa em ~2,6 h e o 5, em 4 h (passo de 0,5 h)
     assert r["streak"] == {"current": 2, "best": 2}
     assert r["minutesByTheme"] == {"matematica": 60, "programacao": 30}
     assert [x["minutes"] for x in r["minutesByDay"]] == [0, 0, 0, 0, 0, 30, 60]

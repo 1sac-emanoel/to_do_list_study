@@ -28,4 +28,4 @@ jobs:
           python scripts/gen_parity_fixtures.py
           git diff --exit-code tests/fixtures/parity.json
       - name: Testes JavaScript (paridade com o Python)
-        run: node --test tests/engine.test.mjs
+        run: node --test tests/engine.test.mjs tests/app.test.mjs

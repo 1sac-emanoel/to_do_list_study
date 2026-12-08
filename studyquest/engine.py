@@ -42,16 +42,19 @@ def totals_by_date(sessions: list[dict]) -> dict[str, int]:
 
 
 # ---------------------------------------------------------------- níveis
-def sec_needed(level: int, step_hours: float = 1) -> float:
+def sec_needed(level: int, step_hours: float = 0.5) -> int:
     """Segundos acumulados necessários para *alcançar* o nível ``level``.
 
-    Fórmula triangular: nível 2 = 1 passo, nível 3 = 3 passos, nível 4 = 6...
-    Com o passo padrão de 1 h: N2=1h, N3=3h, N4=6h, N5=10h, N10=45h, N50=1225h.
+    Fórmula: ``passo × 3600 × (N−1)^1,5`` (arredondada ao segundo). Cresce mais
+    devagar que a antiga fórmula triangular: com o passo padrão de 0,5 h o
+    nível 10 chega em ~13,5 h e o 50 em ~171 h. ``n·√n`` usa só operações
+    exatas do IEEE, então o resultado é idêntico ao do JavaScript.
     """
-    return step_hours * 3600 * level * (level - 1) / 2
+    n = max(0, level - 1)
+    return math.floor(step_hours * 3600 * n * math.sqrt(n) + 0.5)
 
 
-def level_info(total_sec: float, step_hours: float = 1, max_level: int = 50) -> dict:
+def level_info(total_sec: float, step_hours: float = 0.5, max_level: int = 50) -> dict:
     level = 1
     while level < max_level and total_sec >= sec_needed(level + 1, step_hours):
         level += 1

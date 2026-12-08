@@ -6,23 +6,25 @@ import { icon } from '../icons.js';
 import { isDark } from '../mode.js';
 import * as G from '../pixel/geometry.js';
 import { paintScene } from '../pixel/scenes.js';
-import { spriteURL } from '../pixel/sprites.js';
+import { avatarURL, spriteURL } from '../pixel/sprites.js';
+import { allItems, isItemUnlocked, nextItem } from '../rewards.js';
 import * as st from '../state.js';
-import { bar, companionImg, rewardVisual } from './parts.js';
+import { npcsForZone } from '../worlds.js';
+import { bar, companionImg, itemRule, itemVisual } from './parts.js';
 
 // ------------------------------------------------------------------ cenários (com cache)
 const sceneCache = new Map();
 let samplesCache = null;
 
-function sceneCanvas(zones, z, fog, dark, maxLevel) {
-  const key = `${zones[z].id}|${fog}|${dark ? 1 : 0}`;
+function sceneCanvas(zones, z, fog, dark, maxLevel, world) {
+  const key = `${zones[z].id}|${fog}|${dark ? 1 : 0}|${world.id}`;
   let src = sceneCache.get(key);
   if (!src) {
     if (!samplesCache) samplesCache = G.roadSamples(maxLevel);
     const box = G.zoneBox(z);
     src = paintScene({
       zone: zones[z].id, w: G.W / G.SCALE, h: Math.round(box.height / G.SCALE), path: G.zonePath(samplesCache, z), seed: 1, dark, fog,
-      above: zones[z + 1] ? zones[z + 1].id : null, below: zones[z - 1] ? zones[z - 1].id : null,
+      above: zones[z + 1] ? zones[z + 1].id : null, below: zones[z - 1] ? zones[z - 1].id : null, world,
     });
     sceneCache.set(key, src);
   }
@@ -76,12 +78,12 @@ function showBubble(trail, place, text, ms = 3600) {
 }
 
 function openDialog(npc, z, zone) {
-  const key = `${zone.id}:${npc.sprite}:${npc.name}`;
+  const key = `${zone.id}:${npc.id}:${npc.name}`;
   openSheet((close) => {
     const said = h('p', { class: 'dialog-text' }, nextLine(key, npc.lines));
     const tipBox = h('p', { class: 'dialog-tip', hidden: true });
     return h('div', { class: 'dialog' },
-      h('div', { class: 'dialog-head' }, companionImg(npc.sprite, 84, 'dialog-sprite'),
+      h('div', { class: 'dialog-head' }, companionImg(npc.id, 84, 'dialog-sprite'),
         h('div', {}, h('strong', {}, npc.name), h('div', { class: 'muted small' }, zone.name))),
       said, tipBox,
       h('div', { class: 'row gap wrap' },
@@ -104,7 +106,7 @@ function npcButton(trail, npc, z, k, zone, ctx) {
   if (tier >= 2) classes.push('walk');
   if (fogged) classes.push('fogged');
   const face = h('span', { class: 'npc-face' }, h('span', { class: 'npc-bob' },
-    h('img', { class: 'pix', src: spriteURL(npc.sprite), alt: '', draggable: 'false' })));
+    h('img', { class: 'pix', src: spriteURL(npc.id), alt: '', draggable: 'false' })));
   const btn = h('button', {
     type: 'button', class: classes.join(' '), disabled: fogged,
     'aria-label': fogged ? 'Um vulto na névoa' : `Falar com ${npc.name}`,
@@ -136,33 +138,28 @@ function openNode(level, d) {
   const cur = d.level.level;
   const zone = rules.zones[G.zoneOfLevel(level)];
   const missing = needed - d.level.hours;
-  const rewards = rules.rewards.filter((r) => r.level === level && level > 1);
+  const items = allItems().filter((it) => it.kind === 'ritmo' && it.level === level);
   const status = level < cur
     ? [icon('checkCircle', 18), 'Nível concluído']
     : level === cur ? [icon('pin', 18), 'Você está aqui'] : [icon('lock', 18), `Faltam ${fmtRemaining(missing)} de estudo`];
 
   openSheet((close) => h('div', { class: 'node-sheet' },
     h('div', { class: `node-big ${level < cur ? 'done' : level === cur ? 'current' : 'locked'}` }, level),
-    h('p', { class: 'node-zone muted small' }, zone.name),
+    h('p', { class: 'node-zone muted small' }, `${zone.name} · ${st.world().name}`),
     h('p', { class: 'node-status' }, ...status),
     h('p', { class: 'muted' }, level === 1 ? 'Ponto de partida.' : `Exige ${fmtHours(needed)} de estudo acumulado.`),
-    rewards.length
+    items.length
       ? h('div', { class: 'cele-rewards' },
-        h('h3', {}, rewards.length > 1 ? 'Prêmios deste nível' : 'Prêmio deste nível'),
-        ...rewards.map((r) => {
-          const unlocked = r.level <= cur;
-          const equipped = st.getState().profile.equipped[r.kind] === r.id;
-          return h('div', { class: `reward-row${unlocked ? '' : ' locked'}` },
-            rewardVisual(r, 40),
-            h('div', { class: 'grow' }, h('strong', {}, r.name), h('div', { class: 'muted small' }, rules.rewardKinds[r.kind])),
-            unlocked
-              ? h('button', {
-                class: 'btn btn-small', disabled: equipped,
-                onClick: () => { st.equip(r.kind, r.id); toast(`${r.name} equipado!`); close(); },
-              }, equipped ? 'Em uso' : 'Equipar')
-              : h('span', { class: 'muted small lock-note' }, icon('lock', 14), `Nível ${r.level}`));
-        }))
-      : h('p', { class: 'muted small' }, 'Este nível não tem prêmio, mas cada hora conta.'),
+        h('h3', {}, items.length > 1 ? 'Itens deste nível' : 'Item deste nível'),
+        ...items.map((it) => {
+          const ok = isItemUnlocked(it, d.progress);
+          return h('div', { class: `reward-row${ok ? '' : ' locked'}` },
+            itemVisual(it.ambiente, it.id, 52),
+            h('div', { class: 'grow' }, h('strong', {}, it.name), h('div', { class: 'muted small' }, it.hint)),
+            ok ? h('span', { class: 'badge badge-ok' }, icon('check', 13), 'Restaurado') : h('span', { class: 'muted small lock-note' }, icon('lock', 14), itemRule(it)));
+        }),
+        h('a', { class: 'btn btn-small', href: '#/ambiente', onClick: close }, 'Ver no ambiente'))
+      : h('p', { class: 'muted small' }, 'Este nível não traz item, mas cada hora conta.'),
     h('button', { class: 'btn btn-block', onClick: close }, 'Fechar')), { title: `Nível ${level}` });
 }
 
@@ -177,7 +174,8 @@ export function render(root, ctx = {}) {
   const cur = d.level.level;
   const curZone = G.zoneOfLevel(cur);
   const dark = isDark();
-  const comp = st.effectiveEquipped(cur).companion;
+  const world = st.world();
+  const me = avatarURL(world.hero, state.profile.avatar);
 
   if (observer) observer.disconnect();
   observer = typeof IntersectionObserver === 'function'
@@ -192,23 +190,22 @@ export function render(root, ctx = {}) {
     : null;
 
   // ----- cabeçalho fixo: progresso e próximo prêmio
-  const next = rules.rewards.filter((r) => r.level > cur).sort((a, b) => a.level - b.level)[0];
-  const nextHours = next ? (secNeeded(next.level, step) - d.totalSec) / 3600 : 0;
+  const next = nextItem(d.progress, st.secForLevel);
   const head = h('div', { class: 'trail-head' },
     h('div', { class: 'grow' },
       h('strong', { class: 'trail-title' }, `Nível ${cur} · ${d.title}`),
-      h('div', { class: 'muted small' }, zones[curZone].name),
+      h('div', { class: 'muted small' }, `${zones[curZone].name} · ${world.name}`),
       bar(d.level.progress, { label: 'Progresso para o próximo nível' }),
       next
-        ? h('div', { class: 'next-prize small' }, rewardVisual(next, 26), h('span', {}, `Próximo: ${next.name} · nível ${next.level} · faltam ${fmtRemaining(nextHours)}`))
-        : h('small', { class: 'muted' }, 'Você desbloqueou todos os prêmios!')),
+        ? h('div', { class: 'next-prize small' }, itemVisual(next.item.ambiente, next.item.id, 30), h('span', {}, `Próximo: ${next.item.name} · ${itemRule(next.item)} · faltam ${fmtRemaining(next.missing / 3600)}`))
+        : h('small', { class: 'muted' }, 'Você restaurou todos os ambientes!')),
     h('button', { class: 'btn btn-small', onClick: () => scrollToCurrent(true) }, icon('pin', 16), 'Meu nível'));
 
   // ----- cenários, um por região
   const trail = h('div', { class: 'trail', style: { aspectRatio: `${G.W} / ${G.HEIGHT}` } });
   for (let z = 0; z < G.ZONES; z++) {
     const box = G.zoneBox(z);
-    const c = sceneCanvas(zones, z, fogFor(z, curZone), dark, n);
+    const c = sceneCanvas(zones, z, fogFor(z, curZone), dark, n, world);
     c.style.top = pct(box.top, G.HEIGHT);
     c.style.height = pct(box.height, G.HEIGHT);
     trail.append(c);
@@ -235,7 +232,7 @@ export function render(root, ctx = {}) {
     const status = i < cur ? 'done' : i === cur ? 'current' : 'locked';
     const boss = i % G.PER === 0;
     const r = boss ? 31 : 26;
-    const rewards = rules.rewards.filter((x) => x.level === i && i > 1);
+    const rewards = allItems().filter((x) => x.kind === 'ritmo' && x.level === i);
     const hoursLabel = i === 1 ? 'início' : fmtHours(secNeeded(i, step) / 3600);
 
     const g = s('g', {
@@ -268,16 +265,9 @@ export function render(root, ctx = {}) {
     }
     if (status === 'current') {
       const you = s('g', { class: 'you' });
-      if (comp && comp !== 'nenhum') {
-        you.append(s('image', { class: 'you-img', href: spriteURL(comp), x: -24, y: -24, width: 48, height: 48 }));
-      } else {
-        you.append(s('polygon', { points: octagon(17), class: 'you-bg' }));
-        const ic = icon('user', 20, { stroke: 1.8 });
-        ic.setAttribute('x', -10); ic.setAttribute('y', -10);
-        you.append(ic);
-      }
-      you.append(s('polygon', { class: 'you-arrow', points: '-7,26 7,26 0,36' }));
-      g.append(s('g', { transform: `translate(0 ${-r - 40})` }, you));
+      you.append(s('image', { class: 'you-img', href: me, x: -27, y: -36, width: 54, height: 72 }));
+      you.append(s('polygon', { class: 'you-arrow', points: '-7,40 7,40 0,50' }));
+      g.append(s('g', { transform: `translate(0 ${-r - 58})` }, you));
       currentNode = g;
     }
     nodes.append(g);
@@ -303,7 +293,7 @@ export function render(root, ctx = {}) {
 
   // ----- personagens
   const npcCtx = { cur, curZone };
-  zones.forEach((zone, z) => zone.npcs.forEach((npc, k) => trail.append(npcButton(trail, npc, z, k, zone, npcCtx))));
+  zones.forEach((zone, z) => npcsForZone(world, z, 3).forEach((npc, k) => trail.append(npcButton(trail, npc, z, k, zone, npcCtx))));
 
   function scrollToCurrent(smooth) {
     if (!currentNode) return;

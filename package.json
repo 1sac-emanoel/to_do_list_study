@@ -4,7 +4,7 @@
   "private": true,
   "description": "StudyQuest: cronômetro de estudos com tarefas, ofensivas, níveis e prêmios (PC e celular).",
   "scripts": {
-    "test": "node --test tests/engine.test.mjs",
+    "test": "node --test tests/engine.test.mjs tests/app.test.mjs",
     "start": "python run.py",
     "android:add": "cap add android",
     "android:sync": "cap sync android",

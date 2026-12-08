@@ -2,9 +2,14 @@
 // Qualquer mudança passa por commit(), que salva e avisa as telas.
 
 import {
-  dateKey, addDays, totalsByDate, levelInfo, levelTitle, streaks, performanceIndex,
+  dateKey, addDays, totalsByDate, levelInfo, secNeeded, streaks, performanceIndex,
 } from './engine.js';
 import { uid } from './dom.js';
+import { WORLDS, DEFAULT_WORLD, worldById, titleFor } from './worlds.js';
+import { newlyUnlocked } from './rewards.js';
+
+export const MAX_PARTS = 3;
+export const RULES_VERSION = 3;
 
 const KEY = 'studyquest.v1';
 const MAX_SESSION_SEC = 86400;
@@ -24,35 +29,48 @@ function defaults() {
     updatedAt: 0,
     profile: {
       name: '',
+      email: '',
+      phone: '',
+      worldId: DEFAULT_WORLD,
+      avatar: { skin: 1, hair: 0, style: 0 },
+      memberId: '',
+      groupCode: '',
       themes: [],
       dailyGoalMin: d.dailyGoalMin,
       minStreakMin: d.minStreakMin,
       hoursPerLevel: d.hoursPerLevel,
-      equipped: { palette: 'pergaminho', frame: 'nenhuma', background: 'floresta', companion: 'nenhum' },
+      rulesV: RULES_VERSION,
       onboarded: false,
       updatedAt: 0,
     },
     tasks: [],
     sessions: [],
     // Só deste aparelho (nunca sincroniza):
-    timer: { status: 'idle', startedAt: 0, accMs: 0, sessionStart: 0, taskId: null, themeId: null },
+    timer: { status: 'idle', startedAt: 0, accMs: 0, sessionStart: 0, taskId: null, partId: null, themeId: null },
     sync: { serverUrl: '', token: '', lastSync: 0 },
+    local: { tutorialSeen: false, ambiente: '' },
   };
 }
 
-/** Garante que cada prêmio equipado exista nas regras; converte ids antigos (versão 1) e descarta o resto. */
-export function normalizeEquipped(eq) {
-  const src = eq && typeof eq === 'object' ? eq : {};
-  const exists = (kind, id) => rules.rewards.some((r) => r.kind === kind && r.id === id);
-  const out = {};
-  for (const kind of Object.keys(rules.rewardKinds)) {
-    let id = src[kind];
-    if (kind === 'companion' && id === undefined) id = src.sticker; // "adesivo" virou "companheiro"
-    if (!exists(kind, id)) id = (rules.legacy && rules.legacy[kind] && rules.legacy[kind][id]) || null;
-    if (!exists(kind, id)) id = rules.rewards.find((r) => r.kind === kind).id;
-    out[kind] = id;
+const num = (v, lo, hi, fallback) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : fallback);
+
+/** Deixa o perfil no formato atual: tema literário e avatar válidos, ritmo novo, sem os prêmios antigos. */
+export function normalizeProfile(raw) {
+  const base = defaults().profile;
+  const p = { ...base, ...(raw && typeof raw === 'object' ? raw : {}) };
+  delete p.equipped; // os prêmios antigos (paletas, molduras) viram os ambientes isométricos
+  if (!WORLDS.some((w) => w.id === p.worldId)) p.worldId = DEFAULT_WORLD;
+  const a = p.avatar && typeof p.avatar === 'object' ? p.avatar : {};
+  p.avatar = { skin: num(a.skin, 0, 5, 1), hair: num(a.hair, 0, 5, 0), style: num(a.style, 0, 5, 0) };
+  p.themes = Array.isArray(p.themes) ? p.themes : [];
+  // Ritmo: a curva de níveis mudou na versão 3 (menos horas). Valores antigos (0,5 a 2 h) viram o ritmo mais próximo.
+  if ((p.rulesV || 0) < RULES_VERSION) {
+    p.hoursPerLevel = p.hoursPerLevel >= 1 ? 0.5 : 0.25;
+    p.rulesV = RULES_VERSION;
   }
-  return out;
+  if (!Array.isArray(rules.paces) || !rules.paces.some((x) => x.step === p.hoursPerLevel)) p.hoursPerLevel = rules.defaults.hoursPerLevel;
+  if (!p.memberId) p.memberId = uid();
+  return p;
 }
 
 function load() {
@@ -63,10 +81,11 @@ function load() {
     return {
       ...base,
       ...raw,
-      profile: { ...base.profile, ...raw.profile, equipped: normalizeEquipped((raw.profile || {}).equipped) },
+      profile: normalizeProfile(raw.profile),
       timer: { ...base.timer, ...raw.timer },
       sync: { ...base.sync, ...raw.sync },
-      tasks: Array.isArray(raw.tasks) ? raw.tasks : [],
+      local: { ...base.local, ...raw.local },
+      tasks: Array.isArray(raw.tasks) ? raw.tasks.map(normalizeTask) : [],
       sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
     };
   } catch {
@@ -86,6 +105,12 @@ export async function init() {
   const res = await fetch('rules.json');
   rules = await res.json();
   state = load();
+}
+
+/** Garante que a tarefa tenha a lista de partes (no máximo 3). */
+function normalizeTask(t) {
+  const parts = Array.isArray(t.parts) ? t.parts.filter((p) => p && p.id && p.title).slice(0, MAX_PARTS).map((p) => ({ id: p.id, title: String(p.title), done: !!p.done })) : [];
+  return { ...t, parts };
 }
 
 export const getState = () => state;
@@ -121,10 +146,16 @@ export function derived() {
   const ctx = { totals, tasks: state.tasks, minSec, goalSec };
   const level = levelInfo(totalSec, p.hoursPerLevel, rules.maxLevel);
   const spentByTask = {};
-  for (const s of state.sessions) if (s.taskId) spentByTask[s.taskId] = (spentByTask[s.taskId] || 0) + s.sec;
+  const spentByPart = {};
+  for (const s of state.sessions) {
+    if (s.taskId) spentByTask[s.taskId] = (spentByTask[s.taskId] || 0) + s.sec;
+    if (s.partId) spentByPart[s.partId] = (spentByPart[s.partId] || 0) + s.sec;
+  }
+  const world = worldById(p.worldId);
   cache = {
-    today: t, totals, totalSec, minSec, goalSec, level, spentByTask,
-    title: levelTitle(level.level, rules.titles),
+    today: t, totals, totalSec, minSec, goalSec, level, spentByTask, spentByPart, world,
+    progress: { level: level.level, totalSec },
+    title: titleFor(world, level.level),
     streak: streaks(totals, minSec, t),
     index: performanceIndex(ctx, t),
     prevIndex: performanceIndex(ctx, addDays(t, -7)),
@@ -142,22 +173,12 @@ export function userThemes() {
 
 export const visibleTasks = () => state.tasks.filter((t) => !t.deleted);
 export const taskById = (id) => state.tasks.find((t) => t.id === id && !t.deleted) || null;
-export const isUnlocked = (reward, level) => reward.level <= level;
 
-/** Prêmios em uso, ignorando os que ainda não foram desbloqueados (ex.: ids vindos de outro aparelho). */
-export function effectiveEquipped(level = derived().level.level) {
-  const out = {};
-  for (const kind of Object.keys(rules.rewardKinds)) {
-    const first = rules.rewards.find((r) => r.kind === kind);
-    const r = rules.rewards.find((x) => x.kind === kind && x.id === state.profile.equipped[kind]);
-    out[kind] = r && r.level <= level ? r.id : first.id;
-  }
-  return out;
-}
+/** Tempo (s) de estudo acumulado exigido para chegar a um nível, no ritmo atual. */
+export const secForLevel = (level) => secNeeded(level, state.profile.hoursPerLevel);
 
-export function rewardsOfKind(kind) {
-  return rules.rewards.filter((r) => r.kind === kind);
-}
+export const world = () => worldById(state.profile.worldId);
+export const partById = (task, partId) => (task ? task.parts.find((p) => p.id === partId) || null : null);
 
 // ---------------------------------------------------------------- perfil
 export function setProfile(patch) {
@@ -167,17 +188,38 @@ export function setProfile(patch) {
   });
 }
 
-export function equip(kind, id) {
+/** Dados da conta e do tema literário (tela de entrada e Perfil). */
+export function setAccount({ name, email, phone, worldId, avatar }) {
   commit((s) => {
-    s.profile.equipped = { ...s.profile.equipped, [kind]: id };
-    s.profile.updatedAt = Date.now();
+    const p = s.profile;
+    if (name !== undefined) p.name = name.trim().slice(0, 40);
+    if (email !== undefined) p.email = email.trim().slice(0, 120);
+    if (phone !== undefined) p.phone = phone.trim().slice(0, 30);
+    if (worldId !== undefined && WORLDS.some((w) => w.id === worldId)) p.worldId = worldId;
+    if (avatar) p.avatar = { ...p.avatar, ...avatar };
+    p.updatedAt = Date.now();
   });
 }
 
+/** Preferências só deste aparelho (não sincronizam). */
+export function setLocal(patch) {
+  commit((s) => Object.assign(s.local, patch), { sync: false });
+}
+
 // ---------------------------------------------------------------- tarefas
-export function addTask({ title, desc = '', themeId = null, priority = 'media', due = null }) {
+/** `parts`: lista de títulos (ou { id, title, done }) com no máximo 3 partes. */
+function buildParts(list, old = []) {
+  const kept = new Map(old.map((p) => [p.id, p]));
+  return (list || []).slice(0, MAX_PARTS).map((p) => {
+    const item = typeof p === 'string' ? { title: p } : p;
+    const prev = item.id ? kept.get(item.id) : null;
+    return { id: (prev && prev.id) || uid(), title: String(item.title || '').trim().slice(0, 120), done: prev ? prev.done : !!item.done };
+  }).filter((p) => p.title);
+}
+
+export function addTask({ title, desc = '', themeId = null, priority = 'media', due = null, parts = [] }) {
   const task = {
-    id: uid(), title: title.trim(), desc: desc.trim(), themeId, priority, due: due || null,
+    id: uid(), title: title.trim(), desc: desc.trim(), parts: buildParts(parts), themeId, priority, due: due || null,
     createdDate: today(), doneDate: null, deleted: false, updatedAt: Date.now(),
   };
   commit((s) => s.tasks.push(task));
@@ -187,17 +229,44 @@ export function addTask({ title, desc = '', themeId = null, priority = 'media', 
 export function updateTask(id, patch) {
   commit((s) => {
     const t = s.tasks.find((x) => x.id === id);
-    if (t) Object.assign(t, patch, { updatedAt: Date.now() });
+    if (!t) return;
+    const { parts, ...rest } = patch;
+    Object.assign(t, rest, { updatedAt: Date.now() });
+    if (parts) {
+      t.parts = buildParts(parts, t.parts);
+      syncDone(t);
+    }
+    if (s.timer.taskId === id && s.timer.partId && !t.parts.some((p) => p.id === s.timer.partId)) s.timer.partId = null;
   });
+}
+
+/** Tópico com partes: está feito quando todas as partes estão feitas. */
+function syncDone(t) {
+  if (!t.parts.length) return;
+  const all = t.parts.every((p) => p.done);
+  if (all && !t.doneDate) t.doneDate = today();
+  if (!all && t.doneDate) t.doneDate = null;
 }
 
 export function toggleTask(id) {
   commit((s) => {
     const t = s.tasks.find((x) => x.id === id);
-    if (t) {
-      t.doneDate = t.doneDate ? null : today();
-      t.updatedAt = Date.now();
-    }
+    if (!t) return;
+    const done = !t.doneDate;
+    t.doneDate = done ? today() : null;
+    if (done) t.parts.forEach((p) => { p.done = true; }); // concluir o tópico conclui as partes
+    t.updatedAt = Date.now();
+  });
+}
+
+export function togglePart(taskId, partId) {
+  commit((s) => {
+    const t = s.tasks.find((x) => x.id === taskId);
+    const p = t && t.parts.find((x) => x.id === partId);
+    if (!p) return;
+    p.done = !p.done;
+    syncDone(t);
+    t.updatedAt = Date.now();
   });
 }
 
@@ -219,10 +288,10 @@ export function timerElapsedMs() {
   return t.accMs + (t.status === 'running' ? Date.now() - t.startedAt : 0);
 }
 
-export function startTimer({ taskId = null, themeId = null }) {
+export function startTimer({ taskId = null, partId = null, themeId = null }) {
   const now = Date.now();
   commit((s) => {
-    s.timer = { status: 'running', startedAt: now, accMs: 0, sessionStart: now, taskId, themeId };
+    s.timer = { status: 'running', startedAt: now, accMs: 0, sessionStart: now, taskId, partId, themeId };
   }, { sync: false });
 }
 
@@ -251,8 +320,8 @@ export function discardTimer() {
   }, { sync: false });
 }
 
-export function setTimerTarget({ taskId, themeId }) {
-  commit((s) => Object.assign(s.timer, { taskId, themeId }), { sync: false });
+export function setTimerTarget({ taskId, partId = null, themeId }) {
+  commit((s) => Object.assign(s.timer, { taskId, partId, themeId }), { sync: false });
 }
 
 /** Conclui o estudo: grava a sessão e devolve o que mudou (para celebrar). */
@@ -267,23 +336,21 @@ export function stopTimer() {
   const before = derived();
   const session = {
     id: uid(), start: t.sessionStart, end: Date.now(), sec,
-    taskId: t.taskId, themeId: t.themeId, date: dateKey(t.sessionStart),
+    taskId: t.taskId, partId: t.partId || null, themeId: t.themeId, date: dateKey(t.sessionStart),
   };
   commit((s) => {
     s.sessions.push(session);
     s.timer = idleTimer(t.themeId);
   });
   const after = derived();
-  const newRewards = rules.rewards.filter(
-    (r) => r.level > before.level.level && r.level <= after.level.level,
-  );
+  const newItems = newlyUnlocked(before.progress, after.progress);
   return {
     session,
     levelBefore: before.level.level,
     levelAfter: after.level.level,
     streakBefore: before.streak.current,
     streakAfter: after.streak.current,
-    newRewards,
+    newItems,
   };
 }
 
@@ -299,9 +366,8 @@ export function importData(text) {
     throw new Error('Arquivo inválido');
   }
   commit((s) => {
-    s.profile = { ...defaults().profile, ...data.profile, updatedAt: Date.now() };
-    s.profile.equipped = normalizeEquipped((data.profile || {}).equipped);
-    s.tasks = data.tasks;
+    s.profile = { ...normalizeProfile(data.profile), updatedAt: Date.now() };
+    s.tasks = data.tasks.map(normalizeTask);
     s.sessions = data.sessions;
   });
 }
@@ -324,9 +390,8 @@ export function setSyncSettings(patch) {
 /** Aplica o estado mesclado devolvido pelo servidor. */
 export function applyMerged(merged) {
   commit((s) => {
-    s.profile = { ...s.profile, ...merged.profile };
-    s.profile.equipped = normalizeEquipped(s.profile.equipped);
-    s.tasks = merged.tasks;
+    s.profile = normalizeProfile({ ...s.profile, ...merged.profile });
+    s.tasks = merged.tasks.map(normalizeTask);
     s.sessions = merged.sessions;
     s.updatedAt = Math.max(s.updatedAt, merged.updatedAt || 0);
     s.sync.lastSync = Date.now();

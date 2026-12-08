@@ -37,8 +37,8 @@ def make_case(rng: random.Random, i: int) -> dict:
         })
     min_sec = rng.choice([60, 600, 900, 1800])
     goal_sec = rng.choice([1800, 3600, 7200, 3 * 3600])
-    step = rng.choice([0.5, 1, 1, 2])
-    total_sec = sum(totals.values()) + rng.choice([0, 0, 3600 * rng.randint(0, 900)])
+    step = rng.choice([0.25, 0.5, 0.5, 1])
+    total_sec = sum(totals.values()) + rng.choice([0, 0, 3600 * rng.randint(0, 400)])
     return {
         "name": f"caso-{i}",
         "today": TODAY,
