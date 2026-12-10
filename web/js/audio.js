@@ -161,6 +161,36 @@ export function createSoundtrack(worldId, seconds = 60) {
   };
 }
 
+/**
+ * Sting curto de abertura: um arpejo de 4 notas no clima do tema escolhido, tocado uma vez quando o
+ * tema é revelado (escolhido no onboarding ou trocado no perfil). Só funciona depois de um toque/clique
+ * (regra dos navegadores), por isso é chamado sempre a partir de um onClick.
+ */
+export function playSting(worldId) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return false;
+  const cfg = THEMES[worldId] || THEMES.sherwood;
+  const scale = SCALES[cfg.scale];
+  const degree = (d, oct = 0) => cfg.root + oct * 12 + scale[((d % scale.length) + scale.length) % scale.length] + 12 * Math.floor(d / scale.length);
+  const ctx = new Ctx();
+  const master = ctx.createGain();
+  master.gain.value = 0.5;
+  master.connect(ctx.destination);
+  const degrees = [0, 2, 4, 7];
+  const step = 0.11;
+  const t0 = ctx.currentTime + 0.05;
+  degrees.forEach((d, i) => {
+    const last = i === degrees.length - 1;
+    voice(ctx, master, cfg, { t: i * step, dur: last ? 0.6 : step * 1.4, midi: degree(d, last ? 1 : 0), voice: 'lead', vel: 0.4 }, t0);
+  });
+  const totalMs = (degrees.length * step + 0.8) * 1000;
+  setTimeout(() => {
+    master.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
+    setTimeout(() => ctx.close().catch(() => {}), 600);
+  }, totalMs);
+  return true;
+}
+
 /** Renderiza alguns segundos fora do tempo real (usado nos testes: confere que não é silêncio nem estoura). */
 export async function renderOffline(worldId, seconds = 6, rate = 22050) {
   const ctx = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate);

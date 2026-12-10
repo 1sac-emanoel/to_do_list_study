@@ -493,7 +493,7 @@ html[data-world="mosqueteiros"] .ring-center { padding: 0 22cqi; }
 .world-txt small { color: var(--muted); font-size: 0.82rem; font-weight: 700; overflow-wrap: anywhere; }
 .avatar-editor { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
 .avatar-stage { display: grid; place-items: center; padding: 10px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
-.avatar-full { width: 96px; height: 128px; image-rendering: pixelated; }
+.avatar-full { width: 96px; height: 128px; image-rendering: pixelated; animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 .avatar-controls { display: flex; flex-direction: column; gap: 12px; }
 .swatch-row, .style-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .swatch-btn { width: 44px; height: 44px; border-radius: 50%; border: 3px solid var(--line); padding: 0; }
@@ -501,7 +501,8 @@ html[data-world="mosqueteiros"] .ring-center { padding: 0 22cqi; }
 .style-btn { width: 56px; height: 56px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface-2); padding: 2px; display: grid; place-items: center; }
 .style-btn.on { border-color: var(--primary); outline: 2px solid var(--primary); outline-offset: 1px; }
 .style-btn img { image-rendering: pixelated; }
-.avatar-img { image-rendering: pixelated; }
+.avatar-img { image-rendering: pixelated; animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes breathe { 50% { transform: translateY(-3%) scaleY(1.015); } }
 .code-input { text-transform: uppercase; letter-spacing: 4px; font-weight: 800; text-align: center; font-size: 1.2rem; }
 .code-box { flex: 1; text-align: center; font-weight: 800; font-size: 1.5rem; letter-spacing: 6px; padding: 8px 10px; border-radius: 14px; background: var(--surface-2); border: 2px dashed var(--line); color: var(--primary-strong); }
 .center-col { display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -579,6 +580,7 @@ html[data-world="mosqueteiros"] .ring-center { padding: 0 22cqi; }
 .tut-heat { display: flex; gap: 5px; }
 .tut-room { width: min(68%, 230px); }
 .tut-tag { font-weight: 800; background: var(--primary); color: var(--on-primary); padding: 4px 12px; border-radius: 99px; font-size: 0.88rem; text-align: center; }
+.tut-coin { align-self: center; font-size: 0.82rem; }
 .tut-goal { width: min(86%, 300px); }
 .tut-crew { display: flex; gap: 14px; }
 .tut-mate { display: flex; flex-direction: column; align-items: center; font-size: 0.78rem; font-weight: 700; }

@@ -8,6 +8,7 @@ import * as st from '../state.js';
 import { syncNow } from '../sync.js';
 import { worldById } from '../worlds.js';
 import { applyTheme } from '../theme.js';
+import { playSting } from '../audio.js';
 import { avatarEditor, textField, validateAccount, worldPicker } from './account.js';
 import { openTutorial } from './tutorial.js';
 
@@ -77,7 +78,7 @@ export function openOnboarding(onDone) {
         nameField, emailField, phoneField,
         h('div', { class: 'field' }, h('span', {}, 'Seu tema literário'),
           h('p', { class: 'muted small' }, 'Muda as cores, os personagens, os cenários e o relógio. Você pode trocar quando quiser.'),
-          worldPicker(draft.worldId, (id) => { draft.worldId = id; st.setAccount({ worldId: id }); applyTheme(id, isDark()); draw(); })),
+          worldPicker(draft.worldId, (id) => { draft.worldId = id; st.setAccount({ worldId: id }); applyTheme(id, isDark()); playSting(id); draw(); })),
         h('p', { class: 'muted small' }, worldById(draft.worldId).blurb),
         h('button', { type: 'submit', class: 'btn btn-primary btn-block' }, 'Continuar')),
         h('p', { class: 'muted small center' }, 'Sem senha: seu perfil fica salvo neste aparelho e, se você sincronizar, no seu servidor.'),

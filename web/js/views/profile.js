@@ -5,6 +5,7 @@ import * as st from '../state.js';
 import { syncNow, testServer, getSyncStatus, onSyncStatus } from '../sync.js';
 import { MODES, MODE_LABEL, getMode, setMode } from '../mode.js';
 import { applyTheme } from '../theme.js';
+import { playSting } from '../audio.js';
 import { isDark } from '../mode.js';
 import { avatarEditor, textField, validateAccount, worldPicker } from './account.js';
 import { accordionSection, avatarEl } from './parts.js';
@@ -58,6 +59,7 @@ function worldCard() {
       worldPicker(worldId, (id) => {
         st.setAccount({ worldId: id });
         applyTheme(id, isDark());
+        playSting(id);
         paint(id);
       }),
       h('h3', {}, 'Seu avatar'),

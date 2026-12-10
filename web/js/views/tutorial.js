@@ -123,16 +123,18 @@ function makeScenes(ctx) {
     },
     {
       dur: 7500,
-      caption: 'A cada 10 minutos de foco você ganha moedas: gaste na ordem que quiser, em qualquer cômodo da sua casa.',
+      caption: `A cada 10 minutos de foco você ganha moedas: gaste na ordem que quiser, em qualquer cômodo da sua casa. A partir do nível ${st.getRules().economy.ads.minLevel}, dá pra assistir um anúncio e dobrar as moedas de uma sessão.`,
       build() {
         const wrap = h('div', { class: 'tut-room' });
         const tag = h('div', { class: 'tut-tag' }, 'Quarto de estudos');
+        const coinTag = h('div', { class: 'coin-pill tut-coin' }, icon('coin', 15), '0 moedas');
         const steps = [0, 1, 2, 3, 5, 6, ambiente.items.length];
         let shown = -1;
-        const el = h('div', { class: 'tut-scene tut-plain' }, wrap, tag);
+        const el = h('div', { class: 'tut-scene tut-plain' }, wrap, coinTag, tag);
         return {
           el,
           tick(t) {
+            coinTag.lastChild.textContent = `${Math.round(clamp01(t) * 65)} moedas`;
             const i = Math.min(steps.length - 1, Math.floor(t * (steps.length + 0.4)));
             if (i === shown) return;
             shown = i;
