@@ -7,7 +7,7 @@ import { MODES, MODE_LABEL, getMode, setMode } from '../mode.js';
 import { applyTheme } from '../theme.js';
 import { isDark } from '../mode.js';
 import { avatarEditor, textField, validateAccount, worldPicker } from './account.js';
-import { avatarEl, sectionTitle } from './parts.js';
+import { accordionSection, avatarEl } from './parts.js';
 import { openTutorial } from './tutorial.js';
 
 let statusEl = null;
@@ -26,7 +26,7 @@ const num = (v, lo, hi, fallback) => {
 function accountCard(d) {
   const p = st.getState().profile;
   const draft = { name: p.name, email: p.email, phone: p.phone };
-  const box = h('section', { class: 'card hero-lite' });
+  const box = h('div', { class: 'card-body hero-lite' });
   const paint = (errors = {}) => {
     const form = h('form', { class: 'account-form', novalidate: true, onSubmit: (e) => {
       e.preventDefault();
@@ -51,10 +51,9 @@ function accountCard(d) {
 function worldCard() {
   const p = st.getState().profile;
   const avatar = { ...p.avatar };
-  const box = h('section', { class: 'card' });
+  const box = h('div', { class: 'card-body' });
   const paint = (worldId) => {
     box.replaceChildren(
-      sectionTitle('Tema literário'),
       h('p', { class: 'muted small' }, 'Muda cores, cenários, personagens, relógio e trilha sonora. Seu progresso é mantido.'),
       worldPicker(worldId, (id) => {
         st.setAccount({ worldId: id });
@@ -69,16 +68,14 @@ function worldCard() {
 }
 
 function tutorialCard() {
-  return h('section', { class: 'card' },
-    sectionTitle('Tutorial'),
+  return h('div', { class: 'card-body' },
     h('p', { class: 'muted small' }, 'Um filme curto, com o seu avatar e a trilha sonora do seu tema, mostra como o app funciona.'),
     h('button', { class: 'btn', type: 'button', onClick: openTutorial }, icon('film', 18), 'Ver o tutorial'));
 }
 
 function themesCard() {
   const p = st.getState().profile;
-  return h('section', { class: 'card' },
-    sectionTitle('Meus temas'),
+  return h('div', { class: 'card-body' },
     h('p', { class: 'muted small' }, 'Aparecem no cronômetro e nas tarefas. Mantenha pelo menos um.'),
     h('div', { class: 'theme-grid' }, ...st.getRules().themes.map((th) => {
       const on = p.themes.includes(th.id);
@@ -96,8 +93,7 @@ function themesCard() {
 function goalsCard() {
   const p = st.getState().profile;
   const field = (label, hint, input) => h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('small', { class: 'muted' }, hint) : null);
-  return h('section', { class: 'card' },
-    sectionTitle('Metas e níveis'),
+  return h('div', { class: 'card-body' },
     field('Meta de estudo por dia (min)', 'Preenche o anel do cronômetro.', h('input', {
       class: 'input', type: 'number', inputmode: 'numeric', min: 5, max: 1440, step: 5, value: p.dailyGoalMin,
       onChange: (e) => st.setProfile({ dailyGoalMin: num(e.target.value, 5, 1440, p.dailyGoalMin) }),
@@ -116,8 +112,7 @@ function goalsCard() {
 
 function appearanceCard() {
   const mode = getMode();
-  return h('section', { class: 'card' },
-    sectionTitle('Aparência'),
+  return h('div', { class: 'card-body' },
     h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Modo de cor' }, ...MODES.map((m) => h('button', {
       type: 'button', role: 'radio', 'aria-checked': mode === m, class: `seg${mode === m ? ' on' : ''}`,
       onClick: () => setMode(m),
@@ -138,8 +133,7 @@ function syncCard() {
     class: 'input', type: 'password', placeholder: '(opcional)', value: sync.token, autocomplete: 'off',
     onChange: (e) => st.setSyncSettings({ token: e.target.value.trim() }),
   });
-  return h('section', { class: 'card' },
-    sectionTitle('Sincronizar com o PC', icon('cloud', 20)),
+  return h('div', { class: 'card-body' },
     h('p', { class: 'muted small' }, 'Opcional. Rode python run.py --lan no computador e use o mesmo endereço aqui no celular. Sem servidor, tudo continua funcionando só neste aparelho.'),
     h('label', { class: 'field' }, h('span', {}, 'Endereço do servidor'), url),
     h('label', { class: 'field' }, h('span', {}, 'Token (se você definiu STUDYQUEST_TOKEN)'), token),
@@ -177,8 +171,7 @@ function dataCard() {
       e.target.value = '';
     },
   });
-  return h('section', { class: 'card' },
-    sectionTitle('Seus dados'),
+  return h('div', { class: 'card-body' },
     h('p', { class: 'muted small' }, 'Tudo fica salvo neste aparelho. Faça backup de vez em quando.'),
     h('div', { class: 'row gap wrap' },
       h('button', {
@@ -204,7 +197,16 @@ function dataCard() {
 
 export function render(root) {
   const d = st.derived();
-  root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Perfil')),
-    accountCard(d), worldCard(), themesCard(), goalsCard(), appearanceCard(), tutorialCard(), syncCard(), dataCard(),
+  root.append(
+    h('div', { class: 'page-head' }, h('h1', {}, 'Perfil')),
+    h('p', { class: 'muted small' }, 'Toque em cada seção para abrir. Só o essencial aparece de início.'),
+    accordionSection('Conta', 'user', accountCard(d), { open: true }),
+    accordionSection('Tema literário e avatar', 'book', worldCard()),
+    accordionSection('Meus temas', 'list', themesCard()),
+    accordionSection('Metas e níveis', 'flag', goalsCard()),
+    accordionSection('Aparência', 'sun', appearanceCard()),
+    accordionSection('Tutorial', 'film', tutorialCard()),
+    accordionSection('Sincronizar com o PC', 'cloud', syncCard()),
+    accordionSection('Seus dados', 'download', dataCard()),
     h('p', { class: 'muted small center' }, 'StudyQuest 3.0 · feito para estudar sem pressão'));
 }

@@ -3,7 +3,7 @@ import * as st from './state.js';
 import { syncNow, scheduleSync } from './sync.js';
 import { clear } from './dom.js';
 import { icon } from './icons.js';
-import { applyMode, getMode, isDark, setMode } from './mode.js';
+import { applyMode, isDark } from './mode.js';
 import { bannerURL } from './pixel/scenes.js';
 import { applyTheme } from './theme.js';
 import { fmtHMS, dateKey } from './engine.js';
@@ -38,15 +38,6 @@ function paintIcons() {
   });
 }
 
-function paintModeToggle() {
-  const btn = document.getElementById('mode-toggle');
-  const dark = isDark();
-  btn.textContent = '';
-  btn.append(icon(dark ? 'sun' : 'moon', 18));
-  btn.setAttribute('aria-label', dark ? 'Mudar para o modo claro' : 'Mudar para o modo escuro');
-  btn.title = dark ? 'Modo claro' : 'Modo escuro';
-}
-
 function applyAppearance() {
   const { timer } = st.getState();
   const d = st.derived();
@@ -69,7 +60,6 @@ function applyAppearance() {
   chip.lastChild.append(icon('flame', 15), String(d.streak.current));
   chip.setAttribute('aria-label', `Nível ${d.level.level}, ofensiva de ${d.streak.current} dias. Abrir trilha.`);
 
-  paintModeToggle();
   document.querySelectorAll('.tabbar a').forEach((a) => {
     if (a.getAttribute('href') === `#/${shown}`) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -144,7 +134,6 @@ function scheduleGroup(ms = 4000) {
 async function boot() {
   applyMode();
   paintIcons();
-  document.getElementById('mode-toggle').addEventListener('click', () => setMode(isDark() ? 'claro' : 'escuro'));
   await st.init();
   lastDay = dateKey(Date.now());
 

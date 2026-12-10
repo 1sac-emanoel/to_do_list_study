@@ -71,3 +71,12 @@ export const PRIORITY = {
 export function sectionTitle(text, right) {
   return h('div', { class: 'section-title' }, h('h2', {}, text), right || null);
 }
+
+/** Seção recolhível (acordeão): só o resumo aparece até a pessoa tocar. */
+export function accordionSection(title, iconName, bodyEl, { open = false } = {}) {
+  return h('details', { class: 'card accordion', open: open || null },
+    h('summary', { class: 'accordion-summary' },
+      h('span', { class: 'row gap' }, icon(iconName, 18), h('strong', {}, title)),
+      h('span', { class: 'accordion-chevron', 'aria-hidden': 'true' }, icon('chevron', 16))),
+    h('div', { class: 'accordion-body' }, bodyEl));
+}
