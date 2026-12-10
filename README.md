@@ -1,7 +1,8 @@
 # 📚 StudyQuest
 
 App de estudos que funciona no **PC e no celular**: cronômetro estilo YPT, tarefas com descrição,
-ofensivas 🔥, índice de desempenho, níveis por horas estudadas e ambientes para restaurar.
+ofensivas 🔥, índice de desempenho, níveis por horas estudadas e uma casa isométrica mobiliada com
+moedas ganhas estudando.
 Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza com o PC.
 
 - **Python** — regras de gamificação, API (FastAPI), banco SQLite, sincronização e relatório no terminal.
@@ -17,14 +18,14 @@ Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza c
 | 📈 **Índice de desempenho** | Nota de 0 a 100 dos últimos 7 dias, com comparação com a semana anterior (fórmula abaixo). |
 | 🏆 **Níveis** | Sobe de nível a cada tanto de horas estudadas, no ritmo que você escolher em **Perfil → Metas** (Rápido, Equilibrado ou Calmo). Os títulos mudam com o tema literário. |
 | 🧩 **Tópico em até 3 partes** | Uma tarefa pode ser dividida em no máximo 3 partes, cada uma com a sua marcação de concluída e o seu tempo de estudo. O cronômetro pode ser ligado direto em uma parte. |
-| 🏚️ **Restauração de ambientes** | Em vez de só ganhar enfeites, o estudo restaura um cômodo isométrico inteiro: o **Quarto de estudos**, a **Biblioteca abandonada** e o **Observatório espacial** começam às escuras e cada item (tapete, escrivaninha, lustre, luneta, cometa…) acende o lugar. São 3 × 8 itens. Itens de **ritmo** chegam ao subir de nível (então dependem do ritmo que você escolheu); itens de **mínimo** exigem um total fixo de horas, não importa o ritmo. |
-| 🤝 **Estudo em grupo (assíncrono)** | A partir do nível 8 você cria ou entra em um grupo (até 8 pessoas) com um código de 6 caracteres. As horas de estudo da semana (segunda a domingo) de todos somam em uma meta coletiva de 10, 20, 30 ou 50 h para **construir uma ponte** ou **vencer um chefe**. Precisa de um servidor em comum (veja “Sincronizar”). |
+| 🪙 **Casa e moedas** | A cada 10 minutos de foco você ganha moedas, gastáveis a qualquer momento, na ordem que quiser, em qualquer um dos 3 cômodos da casa — **Quarto de estudos**, **Biblioteca** e **Observatório** (3 × 8 itens, sem precisar restaurar um cômodo inteiro antes do outro). Alguns itens (como a poltrona) têm mais de um visual à venda. Ofensivas de 2 dias rendem bônus de moedas, e a cada 7 dias uma surpresa escondida é revelada. Dá para "convidar" personagens do seu tema literário para morar na casa. A partir de um certo nível, um anúncio simulado (sem SDK real) deixa dobrar as moedas de uma sessão. |
+| 🤝 **Estudo em grupo (assíncrono)** | A partir do nível 8 você cria ou entra em **vários grupos ao mesmo tempo** (até 8 pessoas cada), com um código de 6 caracteres por grupo. As horas de estudo da semana (segunda a domingo) de todos somam em uma meta coletiva de 10, 20, 30 ou 50 h para **construir uma ponte** ou **vencer um chefe**. Precisa de um servidor em comum (veja “Sincronizar”). |
 | 🗺️ **Trilha** | Botão central da barra inferior: um mapa em pixel art do nível 1 ao 50, dividido em 10 regiões de 5 níveis (Floresta, Colinas e Torres, Rio, Montanha, Vale das Brasas, Reino das Nuvens, Minas de Cristal, Picos Gelados, Bosque das Estrelas e Biblioteca Infinita). O cenário, as cores e os personagens seguem o seu tema literário. Regiões ainda não alcançadas ficam na névoa. |
 | 📚 **10 temas literários** | Sherwood (Robin Hood), Maravilhas (Alice), Oz, Mosqueteiros, La Mancha (Dom Quixote), Baker Street (Sherlock Holmes), Transilvânia (Drácula), Nautilus (Vinte Mil Léguas), Ítaca (Odisseia) e Camelot (Rei Arthur). Todos são obras e personagens de **domínio público**. Cada tema muda a paleta, o formato do **relógio** (alvo, relógio de bolso, tijolo amarelo, escudo, moinho, escotilha…), os personagens, os cenários, os **ornamentos nos cantos dos cartões** e a **trilha sonora**. |
-| 🧑‍🎤 **Avatar e tutorial** | Você cria o seu avatar (pele, cabelo e penteado) com o herói do tema. O **tutorial** é um filme curto com esse avatar, legendado, com trilha sonora do tema (opcional) e que respeita “reduzir movimento”. |
+| 🧑‍🎤 **Avatar e tutorial** | Você cria o seu avatar (pele, cabelo e penteado) com o herói do tema, com uma leve respiração em CSS. O **tutorial** é um filme curto com esse avatar, legendado, com trilha sonora do tema (opcional) e que respeita “reduzir movimento”. Um sting de abertura (sintetizado, sem arquivo de áudio) toca quando o tema é escolhido ou trocado. |
 | 🔐 **Entrada** | Tela com apelido, e-mail, telefone (os dois opcionais) e tema. **Não há senha**: o perfil fica neste aparelho e, se você sincronizar, no seu servidor. Não é uma conta segura. |
 | 🎯 **Temas de estudo** | Matemática, Português e Redação, Idiomas, Ciências da Natureza, Humanas, Programação, Concursos e Vestibular, Leitura e Resumos. Você escolhe os seus. |
-| 🌙 **Visual** | Cada tema tem cores próprias em **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência ou no botão do topo). As cores são calculadas por código com contraste mínimo garantido (texto 7:1, botões e links 4,5:1). Ícones só de contorno; cenários, personagens e ambientes são gerados por código, sem imagens. |
+| 🌙 **Visual** | Cada tema tem cores próprias em **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência). As cores são calculadas por código com contraste mínimo garantido (texto 7:1, botões e links 4,5:1). Ícones só de contorno; cenários, personagens e ambientes são gerados por código, sem imagens. |
 
 ## Rodando no PC
 
@@ -82,6 +83,12 @@ Para sincronizar o APK com o PC: rode `python run.py --lan` no PC e, no app, vá
   (média de quanto da meta foi cumprida) + 20% *tarefas* (concluídas ÷ concluídas + vencidas em aberto).
   Sem tarefas no período, o peso de 20% é dividido entre os outros dois.
 - Uma sessão só é salva se tiver pelo menos 10 s, e pertence ao dia em que começou.
+- **Moedas:** `economy.coinsPerTenMin` (padrão 5) a cada 10 min de foco, mais `streakBonusCoins` a cada
+  2 dias de ofensiva e `streakSurpriseCoins` + uma surpresa escondida a cada 7 dias (tudo em `rules.json`).
+  A economia de moedas é só do aparelho: não faz parte da paridade JS/Python testada em `tests/`.
+- **Anúncio (simulado):** a partir de `economy.ads.minLevel`, até `economy.ads.dailyCap` vezes por dia,
+  a tela de comemoração oferece dobrar as moedas da sessão. Não há SDK de anúncios real neste ambiente —
+  é uma contagem regressiva no próprio app que credita o bônus ao final.
 
 ## Estrutura
 
@@ -100,7 +107,7 @@ web/                   o app (JavaScript puro)
   js/worlds.js           os 10 temas literários (cores, elenco, títulos, relógio, ornamento)
   js/palette.js          calcula as cores de cada tema, claras e escuras, com contraste garantido
   js/theme.js            aplica o tema na página
-  js/rewards.js          itens dos 3 ambientes e regras de desbloqueio (ritmo e mínimo)
+  js/rewards.js          itens dos 3 cômodos da casa, preços e visuais extras (variantes)
   js/iso.js              cômodos e itens em vetor isométrico (SVG)
   js/dial.js             os 10 formatos de relógio
   js/audio.js            trilha sonora de cada tema (sintetizada no aparelho, sem arquivos de áudio)
@@ -132,7 +139,7 @@ atualizar os casos de comparação.
 
 - **Um tema novo:** acrescente um item em `web/js/worlds.js` (cores, elenco, títulos, relógio, ornamento) e os personagens que faltarem em `web/js/pixel/sprites.js`. O teste `tests/app.test.mjs` confere o contraste das cores novas.
 - **Regras:** `web/rules.json` (matérias, ritmos, regiões, falas, modo em grupo). Rode `python scripts/gen_parity_fixtures.py` se mudar a curva de níveis.
-- **Itens dos ambientes:** `web/js/rewards.js` (regra) e `web/js/iso.js` (desenho).
+- **Itens da casa:** `web/js/rewards.js` (preço e variantes) e `web/js/iso.js` (desenho e visuais).
 - **Trilha sonora:** `web/js/audio.js` (escala, andamento e instrumentos de cada tema).
 
 Os temas usam só obras e personagens de domínio público (Robin Hood, Alice, Oz, Mosqueteiros, Dom Quixote, Sherlock Holmes, Drácula, Nemo, Odisseia, Rei Arthur), sempre com desenhos originais, nunca cópias de adaptações protegidas.
@@ -144,5 +151,8 @@ Os temas usam só obras e personagens de domínio público (Robin Hood, Alice, O
 - Abrir o mesmo app em duas abas ao mesmo tempo pode fazer uma sobrescrever a outra.
 - **Não há senha nem conta segura.** O apelido, o e-mail e o telefone servem só para você se reconhecer; quem acessar o seu servidor (ou o aparelho) vê os dados. Use `STUDYQUEST_TOKEN` se expuser o servidor.
 - O estudo em grupo exige que todos usem o **mesmo servidor** (o seu PC com `--lan`, ou outro hospedado). Sem ele, o resto do app funciona normalmente.
-- A trilha sonora só toca depois de um toque na tela (regra dos navegadores) e é sintetizada no aparelho, então o timbre varia um pouco entre aparelhos.
+- A trilha sonora e o sting de abertura só tocam depois de um toque na tela (regra dos navegadores) e são sintetizados no aparelho, então o timbre varia um pouco entre aparelhos.
 - O fuso horário é o do aparelho; um estudo que atravessa a meia-noite conta no dia em que começou.
+- O "anúncio" da tela de comemoração é só uma contagem regressiva simulada dentro do próprio app — não há integração com uma rede de anúncios real (AdMob ou similar).
+- O avatar e os personagens têm uma leve animação de respiração em CSS (translação/escala), não uma animação quadro a quadro pintada à mão.
+- Os moradores comprados (elenco do mundo) aparecem numa lista própria na tela da casa, não desenhados dentro do cômodo isométrico.
