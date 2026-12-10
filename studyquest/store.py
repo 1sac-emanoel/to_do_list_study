@@ -131,6 +131,7 @@ def clean_profile(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     equipped = raw.get("equipped") if isinstance(raw.get("equipped"), dict) else {}
     themes = raw.get("themes") if isinstance(raw.get("themes"), list) else []
+    group_codes = raw.get("groupCodes") if isinstance(raw.get("groupCodes"), list) else []
     return {
         "name": _str(raw.get("name"), 40),
         "email": _email(raw.get("email")),
@@ -138,7 +139,10 @@ def clean_profile(raw) -> dict:
         "worldId": _str(raw.get("worldId"), 30),
         "avatar": _avatar(raw.get("avatar")),
         "memberId": _str(raw.get("memberId"), 40),
-        "groupCode": _str(raw.get("groupCode"), 12).upper(),
+        # Uma pessoa pode fazer parte de vários grupos ao mesmo tempo (antes era um código só).
+        "groupCodes": list(dict.fromkeys(
+            _str(c, 12).upper() for c in group_codes if isinstance(c, str) and c
+        ))[:8],
         "rulesV": _int(raw.get("rulesV"), 0, 99, 0),
         "themes": [t[:40] for t in themes if isinstance(t, str)][:16],
         "dailyGoalMin": _int(raw.get("dailyGoalMin"), 5, 1440, 120),

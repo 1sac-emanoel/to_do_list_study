@@ -3,10 +3,35 @@ import { h, openSheet, toast } from '../dom.js';
 import { fmtHM } from '../engine.js';
 import { icon } from '../icons.js';
 import * as st from '../state.js';
-import { themeBadge, empty, dueInfo, PRIORITY } from './parts.js';
+import { themeBadge, bar, empty, sectionTitle, dueInfo, PRIORITY } from './parts.js';
+import { groupsSection } from './group.js';
 
 let filter = 'open'; // open | done | all
 let themeFilter = null;
+let tab = 'tarefas'; // tarefas | grupos
+
+const fmtClock = (ms) => new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** O que era o cartão "Hoje" da tela inicial: meta do dia e os estudos de hoje. */
+function todaySummary(d) {
+  const t = d.today;
+  const sessions = st.getState().sessions.filter((x) => x.date === t).sort((a, b) => b.start - a.start);
+  const todaySec = d.totals[t] || 0;
+  return h('section', { class: 'card' },
+    sectionTitle('Hoje', h('span', { class: 'muted' }, `${fmtHM(todaySec)} de ${fmtHM(d.goalSec)}`)),
+    bar(todaySec / d.goalSec, { label: 'Meta do dia' }),
+    sessions.length === 0
+      ? empty('seed', 'Nenhum estudo hoje ainda', `Estude ${st.getState().profile.minStreakMin} min para manter a ofensiva.`)
+      : h('ul', { class: 'list' }, ...sessions.slice(0, 6).map((x) => {
+        const task = st.taskById(x.taskId);
+        return h('li', { class: 'list-item' },
+          h('div', { class: 'grow' },
+            h('strong', {}, task ? task.title : 'Estudo livre'),
+            h('div', { class: 'muted small' }, `${fmtClock(x.start)} – ${fmtClock(x.end)}`)),
+          themeBadge(st.themeById(x.themeId)),
+          h('span', { class: 'time-pill' }, fmtHM(x.sec)));
+      })));
+}
 
 function sorted(tasks, today) {
   return tasks.sort((a, b) => {
@@ -69,6 +94,20 @@ function taskItem(t, d) {
 
 export function render(root) {
   const d = st.derived();
+
+  root.append(
+    h('div', { class: 'page-head' },
+      h('h1', {}, 'Tarefas'),
+      tab === 'tarefas' ? h('button', { class: 'btn btn-primary', onClick: () => openTaskForm(null) }, icon('plus', 18), 'Nova') : null),
+    h('div', { class: 'segmented', role: 'group', 'aria-label': 'Tarefas ou grupos' },
+      h('button', { class: `seg${tab === 'tarefas' ? ' on' : ''}`, 'aria-pressed': tab === 'tarefas', onClick: () => { tab = 'tarefas'; rerender(); } }, icon('tasks', 16), 'Tarefas'),
+      h('button', { class: `seg${tab === 'grupos' ? ' on' : ''}`, 'aria-pressed': tab === 'grupos', onClick: () => { tab = 'grupos'; rerender(); } }, icon('users', 16), 'Grupos')));
+
+  if (tab === 'grupos') {
+    root.append(groupsSection(d));
+    return;
+  }
+
   const all = st.visibleTasks();
   const shown = sorted(all.filter((t) => {
     if (filter === 'open' && t.doneDate) return false;
@@ -82,9 +121,7 @@ export function render(root) {
   }, label);
 
   root.append(
-    h('div', { class: 'page-head' },
-      h('h1', {}, 'Tarefas'),
-      h('button', { class: 'btn btn-primary', onClick: () => openTaskForm(null) }, icon('plus', 18), 'Nova')),
+    todaySummary(d),
     h('div', { class: 'segmented', role: 'group', 'aria-label': 'Filtrar tarefas' },
       seg('open', `Abertas (${all.filter((t) => !t.doneDate).length})`),
       seg('done', `Feitas (${all.filter((t) => t.doneDate).length})`),

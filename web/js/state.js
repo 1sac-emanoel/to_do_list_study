@@ -34,7 +34,7 @@ function defaults() {
       worldId: DEFAULT_WORLD,
       avatar: { skin: 1, hair: 0, style: 0 },
       memberId: '',
-      groupCode: '',
+      groupCodes: [],
       themes: [],
       dailyGoalMin: d.dailyGoalMin,
       minStreakMin: d.minStreakMin,
@@ -48,7 +48,7 @@ function defaults() {
     // Só deste aparelho (nunca sincroniza):
     timer: { status: 'idle', startedAt: 0, accMs: 0, sessionStart: 0, taskId: null, partId: null, themeId: null },
     sync: { serverUrl: '', token: '', lastSync: 0 },
-    local: { tutorialSeen: false, ambiente: '' },
+    local: { tutorialSeen: false, ambiente: '', groups: {} },
   };
 }
 
@@ -59,6 +59,13 @@ export function normalizeProfile(raw) {
   const base = defaults().profile;
   const p = { ...base, ...(raw && typeof raw === 'object' ? raw : {}) };
   delete p.equipped; // os prêmios antigos (paletas, molduras) viram os ambientes isométricos
+  // Uma pessoa pode fazer parte de vários grupos ao mesmo tempo (era um código só, agora é uma lista).
+  if (!Array.isArray(p.groupCodes)) p.groupCodes = [];
+  if (typeof raw?.groupCode === 'string' && raw.groupCode && !p.groupCodes.includes(raw.groupCode)) {
+    p.groupCodes = [...p.groupCodes, raw.groupCode];
+  }
+  p.groupCodes = [...new Set(p.groupCodes.filter((c) => typeof c === 'string' && c))].slice(0, 8);
+  delete p.groupCode;
   if (!WORLDS.some((w) => w.id === p.worldId)) p.worldId = DEFAULT_WORLD;
   const a = p.avatar && typeof p.avatar === 'object' ? p.avatar : {};
   p.avatar = { skin: num(a.skin, 0, 5, 1), hair: num(a.hair, 0, 5, 0), style: num(a.style, 0, 5, 0) };
@@ -78,13 +85,21 @@ function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!raw || typeof raw !== 'object') return base;
+    const profile = normalizeProfile(raw.profile);
+    const local = { ...base.local, ...raw.local, groups: { ...(raw.local && raw.local.groups) } };
+    // Migra o placar em cache de "um grupo só" (local.group) para o mapa por código.
+    const oldGroupCode = raw.profile && typeof raw.profile.groupCode === 'string' ? raw.profile.groupCode : '';
+    if (oldGroupCode && raw.local && raw.local.group && !local.groups[oldGroupCode]) {
+      local.groups[oldGroupCode] = raw.local.group;
+    }
+    delete local.group;
     return {
       ...base,
       ...raw,
-      profile: normalizeProfile(raw.profile),
+      profile,
       timer: { ...base.timer, ...raw.timer },
       sync: { ...base.sync, ...raw.sync },
-      local: { ...base.local, ...raw.local },
+      local,
       tasks: Array.isArray(raw.tasks) ? raw.tasks.map(normalizeTask) : [],
       sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
     };

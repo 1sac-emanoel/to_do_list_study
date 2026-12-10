@@ -1,9 +1,15 @@
-// Progresso: índice de desempenho, ofensiva (mapa de calor), últimos 7 dias e horas por tema.
+// Progresso: índice de desempenho, ofensiva (mapa de calor) e horas estudadas no período escolhido.
 import { h, s } from '../dom.js';
 import { addDays, weekdayMon0, fmtHM, fmtHours } from '../engine.js';
 import * as st from '../state.js';
 import { icon } from '../icons.js';
-import { bar, empty, sectionTitle } from './parts.js';
+import { bar, sectionTitle } from './parts.js';
+
+let range = 7; // 7 | 30 | 90 dias
+
+function rerenderProgress() {
+  window.dispatchEvent(new Event('studyquest:rerender'));
+}
 
 const R = 64;
 const C = 2 * Math.PI * R;
@@ -70,47 +76,51 @@ function streakCard(d) {
       'menos', ...[0, 1, 2, 3, 4].map((l) => h('i', { class: `heat l${l}` })), 'mais'));
 }
 
-function weekCard(d) {
-  const days = [];
-  for (let i = 6; i >= 0; i--) days.push(addDays(d.today, -i));
-  const max = Math.max(d.goalSec, ...days.map((x) => d.totals[x] || 0));
-  const total = days.reduce((sum, x) => sum + (d.totals[x] || 0), 0);
-  const label = (date) => {
-    const [y, m, dd] = date.split('-').map(Number);
-    return new Date(y, m - 1, dd).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+/** Agrupa os dias do período em até ~7 baldes (dias, se o período for curto; faixas de dias, se for longo). */
+function rangeCard(d) {
+  const days = range;
+  const size = Math.max(1, Math.ceil(days / 7));
+  const ordered = [];
+  for (let i = days - 1; i >= 0; i--) ordered.push(addDays(d.today, -i)); // do mais antigo ao mais novo
+  const buckets = [];
+  for (let end = ordered.length; end > 0; end -= size) buckets.unshift(ordered.slice(Math.max(0, end - size), end));
+
+  const totals = buckets.map((b) => b.reduce((sum, x) => sum + (d.totals[x] || 0), 0));
+  const total = totals.reduce((a, b) => a + b, 0);
+  const goalLine = d.goalSec * size;
+  const max = Math.max(goalLine, ...totals, 1);
+  const labelFor = (bucket) => {
+    if (bucket.length === 1) {
+      const [y, m, dd] = bucket[0].split('-').map(Number);
+      return new Date(y, m - 1, dd).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
+    }
+    const [, m1, d1] = bucket[0].split('-');
+    const [, m2, d2] = bucket[bucket.length - 1].split('-');
+    return `${d1}/${m1}–${d2}/${m2}`;
   };
+
   const plot = h('div', { class: 'plot' }, h('div', { class: 'plot-inner' },
-    h('div', { class: 'goal-line', style: { bottom: `${(d.goalSec / max) * 100}%` } }, h('span', {}, 'meta')),
-    h('div', { class: 'cols' }, ...days.map((day) => {
-      const sec = d.totals[day] || 0;
+    h('div', { class: 'goal-line', style: { bottom: `${(goalLine / max) * 100}%` } }, h('span', {}, 'meta')),
+    h('div', { class: 'cols' }, ...buckets.map((bucket, i) => {
+      const sec = totals[i];
       const pct = (sec / max) * 100;
-      return h('div', { class: `col${day === d.today ? ' today' : ''}` },
+      return h('div', { class: `col${bucket.includes(d.today) ? ' today' : ''}` },
         sec ? h('div', { class: 'col-val', style: { bottom: `calc(${pct}% + 3px)` } }, fmtHM(sec)) : null,
         h('div', { class: 'col-bar', style: { height: `${pct}%` } }));
     }))));
   const labels = h('div', { class: 'col-labels', 'aria-hidden': 'true' },
-    ...days.map((day) => h('div', { class: `col-lbl${day === d.today ? ' today' : ''}` }, label(day))));
-  return h('section', { class: 'card' },
-    sectionTitle('Últimos 7 dias', h('span', { class: 'muted' }, fmtHM(total))),
-    h('div', { class: 'chart', role: 'img', 'aria-label': `Horas por dia nos últimos 7 dias, total ${fmtHM(total)}` }, plot, labels));
-}
+    ...buckets.map((bucket) => h('div', { class: `col-lbl${bucket.includes(d.today) ? ' today' : ''}` }, labelFor(bucket))));
 
-function themesCard() {
-  const sessions = st.getState().sessions;
-  const by = {};
-  for (const x of sessions) by[x.themeId || ''] = (by[x.themeId || ''] || 0) + x.sec;
-  const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
-  const max = rows.length ? rows[0][1] : 1;
+  const select = h('select', {
+    class: 'select select-small', 'aria-label': 'Período do gráfico',
+    onChange: (e) => { range = Number(e.target.value); rerenderProgress(); },
+  }, h('option', { value: '7', selected: range === 7 }, 'Últimos 7 dias'),
+  h('option', { value: '30', selected: range === 30 }, 'Últimos 30 dias'),
+  h('option', { value: '90', selected: range === 90 }, 'Últimos 3 meses'));
+
   return h('section', { class: 'card' },
-    sectionTitle('Horas por tema', h('span', { class: 'muted small' }, 'desde o início')),
-    rows.length === 0
-      ? empty('chart', 'Ainda sem dados', 'Estude com o cronômetro para ver a distribuição por tema.')
-      : h('div', { class: 'theme-bars' }, ...rows.map(([id, sec]) => {
-        const th = st.themeById(id);
-        return h('div', { class: 'tbar', style: { '--c': th ? th.color : '#8b83b5' } },
-          h('div', { class: 'tbar-top' }, h('span', { class: 'tbar-name' }, icon(th ? th.icon : 'pin', 15), th ? th.name : 'Sem tema'), h('strong', {}, fmtHM(sec))),
-          h('div', { class: 'bar' }, h('div', { class: 'bar-fill', style: { width: `${(sec / max) * 100}%` } })));
-      })));
+    h('div', { class: 'section-title' }, select, h('span', { class: 'muted' }, fmtHM(total))),
+    h('div', { class: 'chart', role: 'img', 'aria-label': `Horas estudadas no período, total ${fmtHM(total)}` }, plot, labels));
 }
 
 function totalsCard(d) {
@@ -125,5 +135,5 @@ function totalsCard(d) {
 export function render(root) {
   const d = st.derived();
   root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Progresso')),
-    totalsCard(d), indexCard(d), streakCard(d), weekCard(d), themesCard());
+    totalsCard(d), indexCard(d), streakCard(d), rangeCard(d));
 }

@@ -1,6 +1,7 @@
 // Modo cooperativo assíncrono: o estudo de cada pessoa soma energia a uma meta coletiva da semana
 // ("construir uma ponte" ou "vencer um chefe"). Libera em um nível baixo (rules.json → coop.minLevel).
-// Precisa de um servidor em comum (python run.py): sem ele o app avisa e todo o resto continua offline.
+// Uma pessoa pode fazer parte de vários grupos ao mesmo tempo. Precisa de um servidor em comum
+// (python run.py): sem ele o app avisa e todo o resto continua offline.
 import { h, s, toast } from '../dom.js';
 import { fmtHM, fmtRemaining, weekStart } from '../engine.js';
 import { icon } from '../icons.js';
@@ -13,6 +14,9 @@ import { bar, empty, sectionTitle } from './parts.js';
 let busy = false;
 let message = '';
 const draft = { goal: 20, kind: 'bridge', name: '', code: '' };
+// Navegação interna desta seção (não tem rota própria): lista dos grupos, formulário de criar/entrar,
+// ou o placar detalhado de um grupo.
+let view = { mode: 'list', code: null };
 
 export const weekKey = () => weekStart(st.today());
 
@@ -24,8 +28,28 @@ export function weekSec() {
 
 const coop = () => st.getRules().coop;
 export const unlocked = (d) => d.level.level >= coop().minLevel;
-const cached = () => st.getState().local.group || null;
 const nickname = () => st.getState().profile.name || 'Estudante';
+const codes = () => st.getState().profile.groupCodes;
+const cacheAll = () => st.getState().local.groups || {};
+const cached = (code) => cacheAll()[code] || null;
+
+function setCache(code, entry) {
+  st.setLocal({ groups: { ...cacheAll(), [code]: entry } });
+}
+
+function removeCache(code) {
+  const rest = { ...cacheAll() };
+  delete rest[code];
+  st.setLocal({ groups: rest });
+}
+
+function addCode(code) {
+  if (!codes().includes(code)) st.setProfile({ groupCodes: [...codes(), code].slice(0, 8) });
+}
+
+function rerender() {
+  window.dispatchEvent(new Event('studyquest:rerender'));
+}
 
 function explain(err) {
   if (err.code === 'noserver') return 'Para estudar em grupo, todos precisam do mesmo servidor. Configure o endereço em Perfil → Sincronizar.';
@@ -34,24 +58,33 @@ function explain(err) {
   return err.message || 'Algo deu errado. Tente de novo.';
 }
 
-/** Manda as horas desta semana ao grupo e guarda o placar. Silenciosa por padrão (chamada em segundo plano). */
-export async function groupSync({ quiet = true } = {}) {
+async function syncOne(code, { quiet = true } = {}) {
   const p = st.getState().profile;
-  if (!p.groupCode || busy) return null;
-  busy = true;
   try {
-    const snap = await serverCall(`/api/group/${p.groupCode}/report`, {
+    const snap = await serverCall(`/api/group/${code}/report`, {
       method: 'POST', body: { memberId: p.memberId, nickname: nickname(), week: weekKey(), weekSec: weekSec() },
     });
-    st.setLocal({ group: { snapshot: snap, at: Date.now(), error: '' } });
+    setCache(code, { snapshot: snap, at: Date.now(), error: '' });
     return snap;
   } catch (err) {
     const gone = err.status === 404;
-    st.setLocal({ group: { snapshot: gone ? null : (cached() || {}).snapshot || null, at: Date.now(), error: explain(err), gone } });
+    setCache(code, { snapshot: gone ? null : (cached(code) || {}).snapshot || null, at: Date.now(), error: explain(err), gone });
     if (!quiet) toast(explain(err));
     return null;
+  }
+}
+
+/** Manda as horas desta semana a um grupo (ou a todos, em segundo plano) e guarda o placar. */
+export async function groupSync({ code, quiet = true } = {}) {
+  if (busy || codes().length === 0) return null;
+  busy = true;
+  try {
+    if (code) return await syncOne(code, { quiet });
+    const results = await Promise.all(codes().map((c) => syncOne(c, { quiet: true })));
+    return results;
   } finally {
     busy = false;
+    rerender();
   }
 }
 
@@ -59,7 +92,7 @@ async function run(label, fn) {
   if (busy) return;
   busy = true;
   message = `${label}…`;
-  window.dispatchEvent(new Event('studyquest:rerender'));
+  rerender();
   try {
     await fn();
     message = '';
@@ -67,7 +100,7 @@ async function run(label, fn) {
     message = explain(err);
   } finally {
     busy = false;
-    window.dispatchEvent(new Event('studyquest:rerender'));
+    rerender();
   }
 }
 
@@ -78,10 +111,9 @@ function create() {
       method: 'POST',
       body: { memberId: p.memberId, nickname: nickname(), goalHours: draft.goal, kind: draft.kind, worldId: p.worldId, name: draft.name.trim() || 'Grupo de estudo' },
     });
-    st.setProfile({ groupCode: snap.code });
-    st.setLocal({ group: { snapshot: snap, at: Date.now(), error: '' } });
-    busy = false;
-    await groupSync();
+    addCode(snap.code);
+    setCache(snap.code, { snapshot: snap, at: Date.now(), error: '' });
+    view = { mode: 'detail', code: snap.code };
     toast('Grupo criado! Passe o código para os amigos.');
   });
 }
@@ -90,28 +122,29 @@ function join() {
   const p = st.getState().profile;
   const code = draft.code.trim().toUpperCase();
   return run('Entrando no grupo', async () => {
+    if (codes().includes(code)) { toast('Você já está nesse grupo.'); view = { mode: 'detail', code }; return; }
     const snap = await serverCall(`/api/group/${encodeURIComponent(code)}/join`, {
       method: 'POST', body: { memberId: p.memberId, nickname: nickname(), week: weekKey() },
     });
-    st.setProfile({ groupCode: snap.code });
-    st.setLocal({ group: { snapshot: snap, at: Date.now(), error: '' } });
-    busy = false;
-    await groupSync();
+    addCode(snap.code);
+    setCache(snap.code, { snapshot: snap, at: Date.now(), error: '' });
+    view = { mode: 'detail', code: snap.code };
     toast(`Você entrou em ${snap.name}!`);
   });
 }
 
-function leave() {
-  const p = st.getState().profile;
+function leave(code) {
   if (!confirm('Sair deste grupo? Você pode voltar depois com o código.')) return;
+  const p = st.getState().profile;
   run('Saindo do grupo', async () => {
     try {
-      await serverCall(`/api/group/${p.groupCode}/leave`, { method: 'POST', body: { memberId: p.memberId } });
+      await serverCall(`/api/group/${code}/leave`, { method: 'POST', body: { memberId: p.memberId } });
     } catch (err) {
       if (err.status !== 404) toast('Saiu só neste aparelho: o servidor não respondeu.');
     }
-    st.setProfile({ groupCode: '' });
-    st.setLocal({ group: null });
+    st.setProfile({ groupCodes: codes().filter((c) => c !== code) });
+    removeCache(code);
+    view = { mode: 'list', code: null };
   });
 }
 
@@ -147,95 +180,60 @@ export function goalScene(kind, world, progress) {
   return svg;
 }
 
-// ------------------------------------------------------------------ cartão da tela inicial
-export function summaryCard(d) {
-  const c = coop();
-  const p = st.getState().profile;
-  if (!unlocked(d)) {
-    const missing = Math.max(0, st.secForLevel(c.minLevel) - d.totalSec) / 3600;
-    return h('section', { class: 'card group-card locked' },
-      sectionTitle('Estudo em grupo', icon('lock', 18)),
-      h('p', { class: 'muted small' }, `Desbloqueia no nível ${c.minLevel}: some horas com amigos para construir uma ponte ou vencer um chefe. Faltam ${fmtRemaining(missing)} de estudo.`));
-  }
-  const snap = (cached() || {}).snapshot;
-  if (!p.groupCode || !snap) {
-    return h('section', { class: 'card group-card' },
-      sectionTitle('Estudo em grupo', h('a', { class: 'link', href: '#/grupo' }, 'Abrir')),
-      h('p', { class: 'muted small' }, p.groupCode ? 'Toque em Abrir para atualizar o placar do seu grupo.' : 'Junte amigos e somem horas na semana para construir uma ponte ou vencer um chefe.'),
-      h('a', { class: 'btn btn-small', href: '#/grupo' }, icon('users', 16), p.groupCode ? 'Ver o grupo' : 'Criar ou entrar'));
-  }
-  const goal = snap.goalHours * 3600;
-  return h('section', { class: 'card group-card' },
-    sectionTitle(snap.name, h('a', { class: 'link', href: '#/grupo' }, 'Abrir')),
-    bar(snap.totalSec / goal, { label: 'Meta da semana do grupo' }),
-    h('p', { class: 'small' }, snap.done ? (snap.kind === 'boss' ? 'Chefe derrotado!' : 'Ponte construída!') : `${fmtHM(snap.totalSec)} de ${snap.goalHours} h nesta semana`));
-}
-
-// ------------------------------------------------------------------ tela
-export function render(root) {
-  const d = st.derived();
-  const c = coop();
+// ------------------------------------------------------------------ formulário: criar ou entrar
+function newGroupForm(d, { showBack }) {
   const p = st.getState().profile;
   const world = worldById(p.worldId);
-
-  root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Estudo em grupo'), h('a', { class: 'btn btn-small', href: '#/inicio' }, 'Voltar')));
-
-  if (!unlocked(d)) {
-    const missing = Math.max(0, st.secForLevel(c.minLevel) - d.totalSec) / 3600;
-    root.append(h('section', { class: 'card' }, empty('lock', `Libera no nível ${c.minLevel}`,
-      `Você está no nível ${d.level.level}. Faltam ${fmtRemaining(missing)} de estudo para convidar amigos e somar horas na semana.`)));
-    return;
-  }
-
+  const c = coop();
+  const goalChips = h('div', { class: 'chip-row', role: 'radiogroup', 'aria-label': 'Meta da semana' }, ...c.goalOptions.map((g) => h('button', {
+    type: 'button', role: 'radio', 'aria-checked': draft.goal === g, class: `chip-btn${draft.goal === g ? ' on' : ''}`,
+    onClick: () => { draft.goal = g; rerender(); },
+  }, `${g} h`)));
+  const kindSeg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Tipo de meta' },
+    ...[['bridge', world.bridge], ['boss', world.boss]].map(([k, label]) => h('button', {
+      type: 'button', role: 'radio', 'aria-checked': draft.kind === k, class: `seg${draft.kind === k ? ' on' : ''}`,
+      onClick: () => { draft.kind = k; rerender(); },
+    }, k === 'bridge' ? 'Construir ponte' : 'Vencer chefe')));
   const note = message ? h('p', { class: 'sync-status', role: 'status', 'data-kind': message.endsWith('…') ? 'busy' : 'error' }, message) : null;
-  const info = cached();
+  return h('div', { class: 'group-stack' },
+    showBack ? h('button', { class: 'link-btn', onClick: () => { view = { mode: 'list', code: null }; rerender(); } }, '← Voltar aos meus grupos') : null,
+    h('section', { class: 'card' },
+      sectionTitle('Criar um grupo'),
+      h('p', { class: 'muted small' }, `Até ${c.maxMembers} pessoas. Cada hora que alguém estuda na semana soma na meta de todos. A semana vai de segunda a domingo.`),
+      h('div', { class: 'field' }, h('span', {}, 'Meta da semana'), goalChips),
+      h('div', { class: 'field' }, h('span', {}, 'O que o grupo vai fazer?'), kindSeg),
+      h('label', { class: 'field' }, h('span', {}, 'Nome do grupo (opcional)'),
+        h('input', { class: 'input', type: 'text', maxlength: 40, value: draft.name, placeholder: 'Ex.: Turma do TADS', onInput: (e) => { draft.name = e.target.value; } })),
+      h('button', { class: 'btn btn-primary btn-block', disabled: busy, onClick: create }, icon('users', 18), 'Criar grupo')),
+    h('section', { class: 'card' },
+      sectionTitle('Entrar com um código'),
+      h('label', { class: 'field' }, h('span', {}, 'Código do grupo (6 letras e números)'),
+        h('input', {
+          class: 'input code-input', type: 'text', maxlength: 6, value: draft.code, placeholder: 'ABC234', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false',
+          onInput: (e) => { e.target.value = e.target.value.toUpperCase(); draft.code = e.target.value; },
+        })),
+      h('button', { class: 'btn btn-block', disabled: busy, onClick: () => { if (draft.code.trim().length !== 6) { toast('O código tem 6 caracteres.'); return; } join(); } }, 'Entrar no grupo')),
+    note);
+}
 
-  if (!p.groupCode) {
-    const goalChips = h('div', { class: 'chip-row', role: 'radiogroup', 'aria-label': 'Meta da semana' }, ...c.goalOptions.map((g) => h('button', {
-      type: 'button', role: 'radio', 'aria-checked': draft.goal === g, class: `chip-btn${draft.goal === g ? ' on' : ''}`,
-      onClick: () => { draft.goal = g; window.dispatchEvent(new Event('studyquest:rerender')); },
-    }, `${g} h`)));
-    const kindSeg = h('div', { class: 'segmented', role: 'radiogroup', 'aria-label': 'Tipo de meta' },
-      ...[['bridge', world.bridge], ['boss', world.boss]].map(([k, label]) => h('button', {
-        type: 'button', role: 'radio', 'aria-checked': draft.kind === k, class: `seg${draft.kind === k ? ' on' : ''}`,
-        onClick: () => { draft.kind = k; window.dispatchEvent(new Event('studyquest:rerender')); },
-      }, k === 'bridge' ? 'Construir ponte' : 'Vencer chefe')));
-    root.append(
-      h('section', { class: 'card' },
-        sectionTitle('Criar um grupo'),
-        h('p', { class: 'muted small' }, `Até ${c.maxMembers} pessoas. Cada hora que alguém estuda na semana soma na meta de todos. A semana vai de segunda a domingo.`),
-        h('div', { class: 'field' }, h('span', {}, 'Meta da semana'), goalChips),
-        h('div', { class: 'field' }, h('span', {}, 'O que o grupo vai fazer?'), kindSeg),
-        h('label', { class: 'field' }, h('span', {}, 'Nome do grupo (opcional)'),
-          h('input', { class: 'input', type: 'text', maxlength: 40, value: draft.name, placeholder: 'Ex.: Turma do TADS', onInput: (e) => { draft.name = e.target.value; } })),
-        h('button', { class: 'btn btn-primary btn-block', disabled: busy, onClick: create }, icon('users', 18), 'Criar grupo')),
-      h('section', { class: 'card' },
-        sectionTitle('Entrar com um código'),
-        h('label', { class: 'field' }, h('span', {}, 'Código do grupo (6 letras e números)'),
-          h('input', {
-            class: 'input code-input', type: 'text', maxlength: 6, value: draft.code, placeholder: 'ABC234', autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false',
-            onInput: (e) => { e.target.value = e.target.value.toUpperCase(); draft.code = e.target.value; },
-          })),
-        h('button', { class: 'btn btn-block', disabled: busy, onClick: () => { if (draft.code.trim().length !== 6) { toast('O código tem 6 caracteres.'); return; } join(); } }, 'Entrar no grupo')),
-      note);
-    return;
-  }
-
-  // já está em um grupo: atualiza o placar ao abrir a tela
+// ------------------------------------------------------------------ placar detalhado de um grupo
+function groupDetail(code) {
+  const p = st.getState().profile;
+  const info = cached(code);
   const snap = info && info.snapshot;
-  if (!info || Date.now() - info.at > 20_000) groupSync();
+  if (!info || Date.now() - info.at > 20_000) groupSync({ code });
+  const back = h('button', { class: 'link-btn', onClick: () => { view = { mode: 'list', code: null }; rerender(); } }, '← Voltar aos meus grupos');
   if (!snap) {
-    root.append(h('section', { class: 'card' },
+    return h('div', { class: 'group-stack' }, back, h('section', { class: 'card' },
       empty('users', info && info.gone ? 'Este grupo não existe mais' : 'Carregando o grupo…', info && info.error ? info.error : 'Buscando o placar no servidor.'),
-      info && info.gone ? h('button', { class: 'btn btn-block', onClick: () => { st.setProfile({ groupCode: '' }); st.setLocal({ group: null }); } }, 'Escolher outro grupo') : null,
-      info && info.error && !info.gone ? h('button', { class: 'btn btn-block', onClick: () => groupSync({ quiet: false }) }, 'Tentar de novo') : null));
-    return;
+      info && info.gone ? h('button', { class: 'btn btn-block', onClick: () => { st.setProfile({ groupCodes: codes().filter((c) => c !== code) }); removeCache(code); view = { mode: 'list', code: null }; rerender(); } }, 'Remover grupo') : null,
+      info && info.error && !info.gone ? h('button', { class: 'btn btn-block', onClick: () => groupSync({ code, quiet: false }) }, 'Tentar de novo') : null));
   }
-
   const gworld = worldById(snap.worldId || p.worldId);
   const goal = snap.goalHours * 3600;
   const progress = snap.totalSec / goal;
   const title = snap.kind === 'boss' ? gworld.boss : gworld.bridge;
+  const note = message ? h('p', { class: 'sync-status', role: 'status', 'data-kind': message.endsWith('…') ? 'busy' : 'error' }, message) : null;
   const share = async () => {
     const text = `Vem estudar comigo no StudyQuest! Código do grupo: ${snap.code}`;
     try {
@@ -243,7 +241,7 @@ export function render(root) {
       else { await navigator.clipboard.writeText(snap.code); toast('Código copiado!'); }
     } catch { /* cancelado */ }
   };
-  root.append(
+  return h('div', { class: 'group-stack' }, back,
     h('section', { class: 'card' },
       sectionTitle(snap.name, h('span', { class: 'badge' }, icon('users', 13), `${snap.members.length}/${snap.maxMembers}`)),
       goalScene(snap.kind, gworld, progress),
@@ -266,8 +264,50 @@ export function render(root) {
       h('div', { class: 'row gap' }, h('div', { class: 'code-box', 'aria-label': `Código do grupo: ${snap.code.split('').join(' ')}` }, snap.code),
         h('button', { class: 'btn', onClick: share }, icon('upload', 16), 'Compartilhar')),
       h('div', { class: 'row gap wrap' },
-        h('button', { class: 'btn btn-small', disabled: busy, onClick: () => groupSync({ quiet: false }).then((r) => { if (r) toast('Placar atualizado.'); }) }, 'Atualizar placar'),
-        h('button', { class: 'btn btn-small btn-danger', onClick: leave }, 'Sair do grupo')),
+        h('button', { class: 'btn btn-small', disabled: busy, onClick: () => groupSync({ code, quiet: false }).then((r) => { if (r) toast('Placar atualizado.'); }) }, 'Atualizar placar'),
+        h('button', { class: 'btn btn-small btn-danger', onClick: () => leave(code) }, 'Sair do grupo')),
       info && info.error ? h('p', { class: 'sync-status', role: 'status', 'data-kind': 'error' }, info.error) : null,
       note));
+}
+
+// ------------------------------------------------------------------ lista de "meus grupos"
+function groupRow(code) {
+  const info = cached(code);
+  const snap = info && info.snapshot;
+  const body = !snap
+    ? h('span', { class: 'grow' }, h('strong', {}, code), h('div', { class: 'muted small' }, info && info.error ? info.error : 'Carregando…'))
+    : h('span', { class: 'grow' },
+      h('strong', {}, snap.name),
+      bar(snap.goalHours ? snap.totalSec / (snap.goalHours * 3600) : 0, { label: `Meta da semana de ${snap.name}` }),
+      h('div', { class: 'muted small' }, snap.done ? 'Meta concluída!' : `${fmtHM(snap.totalSec)} de ${snap.goalHours} h`));
+  return h('li', { class: 'list-item group-row' },
+    h('button', {
+      class: 'task-body grow', 'aria-label': `Abrir grupo ${snap ? snap.name : code}`,
+      onClick: () => { view = { mode: 'detail', code }; rerender(); },
+    }, body),
+    h('span', { class: 'chevron-right', 'aria-hidden': 'true' }, icon('chevron', 16)));
+}
+
+/** Seção "Grupos": mostra todos os grupos que a pessoa faz parte, com atalho para criar/entrar em outro. */
+export function groupsSection(d) {
+  const c = coop();
+  if (!unlocked(d)) {
+    const missing = Math.max(0, st.secForLevel(c.minLevel) - d.totalSec) / 3600;
+    return h('section', { class: 'card group-card locked' },
+      sectionTitle('Grupos de estudo', icon('lock', 18)),
+      h('p', { class: 'muted small' }, `Desbloqueia no nível ${c.minLevel}: some horas com amigos para construir uma ponte ou vencer um chefe. Faltam ${fmtRemaining(missing)} de estudo.`));
+  }
+  const list = codes();
+  if (view.mode === 'detail' && view.code && list.includes(view.code)) return groupDetail(view.code);
+  if (view.mode === 'new' || list.length === 0) return newGroupForm(d, { showBack: list.length > 0 });
+  return h('div', { class: 'group-stack' },
+    h('ul', { class: 'list' }, ...list.map(groupRow)),
+    h('button', { class: 'btn btn-block', onClick: () => { view = { mode: 'new', code: null }; rerender(); } }, icon('plus', 16), 'Criar ou entrar em outro grupo'));
+}
+
+// ------------------------------------------------------------------ tela cheia (link direto opcional)
+export function render(root) {
+  const d = st.derived();
+  root.append(h('div', { class: 'page-head' }, h('h1', {}, 'Grupos de estudo'), h('a', { class: 'btn btn-small', href: '#/tarefas' }, 'Voltar')),
+    groupsSection(d));
 }
