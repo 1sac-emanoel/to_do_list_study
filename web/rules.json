@@ -182,5 +182,14 @@
       "tagline": "Todas as histórias, em todos os andares",
       "tier": 5
     }
-  ]
+  ],
+  "economy": {
+    "coinsPerTenMin": 5,
+    "streakBonusCoins": 15,
+    "streakSurpriseCoins": 10,
+    "ads": {
+      "minLevel": 5,
+      "dailyCap": 3
+    }
+  }
 }

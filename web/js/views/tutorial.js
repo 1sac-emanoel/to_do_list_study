@@ -123,11 +123,11 @@ function makeScenes(ctx) {
     },
     {
       dur: 7500,
-      caption: 'Seu estudo restaura um ambiente inteiro: começa às escuras e cada item acende o lugar.',
+      caption: 'A cada 10 minutos de foco você ganha moedas: gaste na ordem que quiser, em qualquer cômodo da sua casa.',
       build() {
         const wrap = h('div', { class: 'tut-room' });
         const tag = h('div', { class: 'tut-tag' }, 'Quarto de estudos');
-        const steps = [1, 2, 3, 4, 6, 8, 10];
+        const steps = [0, 1, 2, 3, 5, 6, ambiente.items.length];
         let shown = -1;
         const el = h('div', { class: 'tut-scene tut-plain' }, wrap, tag);
         return {
@@ -136,9 +136,9 @@ function makeScenes(ctx) {
             const i = Math.min(steps.length - 1, Math.floor(t * (steps.length + 0.4)));
             if (i === shown) return;
             shown = i;
-            wrap.replaceChildren(roomSVG(ambiente.id, world, { level: steps[i], totalSec: steps[i] * 600 }, { dark, label: 'Seu ambiente sendo restaurado' }));
-            const got = ambiente.items.filter((it) => it.kind === 'ritmo' && it.level <= steps[i]);
-            tag.textContent = got.length ? `Novo item: ${got[got.length - 1].name}` : 'Quarto de estudos, ainda às escuras';
+            const got = ambiente.items.slice(0, steps[i]);
+            wrap.replaceChildren(roomSVG(ambiente.id, world, got.map((it) => it.id), { dark, label: 'Seu quarto ganhando vida' }));
+            tag.textContent = got.length ? `Comprado: ${got[got.length - 1].name}` : 'Quarto de estudos, ainda às escuras';
           },
         };
       },

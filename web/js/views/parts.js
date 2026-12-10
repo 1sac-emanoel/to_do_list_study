@@ -27,9 +27,9 @@ export function itemVisual(ambienteId, itemId, size = 48) {
   return h('span', { class: 'reward-visual', 'aria-hidden': 'true' }, itemIcon(ambienteId, itemId, st.world(), { size, dark: isDark() }));
 }
 
-/** "Faltam 2 h 10 min" ou "Nível 8" para o rótulo de um item. */
+/** "80 moedas" para o rótulo de preço de um item do cômodo. */
 export function itemRule(item) {
-  return item.kind === 'ritmo' ? `Nível ${item.level} (ritmo)` : `${String(item.hours).replace('.', ',')} h de estudo (fixo)`;
+  return `${item.price} moedas`;
 }
 
 export function themeBadge(theme) {

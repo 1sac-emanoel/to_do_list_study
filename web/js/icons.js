@@ -69,6 +69,7 @@ const SHAPES = {
   checkCircle: [circle(12, 12, 8.5), 'M8 12.3l2.8 2.8L16 9.5'],
   paw: [circle(8, 9, 1.8), circle(16, 9, 1.8), circle(5.5, 13.5, 1.6), circle(18.5, 13.5, 1.6), 'M12 12.5c-3 0-5 2.7-5 5 0 1.6 1.4 2.5 3 2.5 1 0 1.4-.4 2-.4s1 .4 2 .4c1.6 0 3-.9 3-2.5 0-2.3-2-5-5-5z'],
   search: [circle(10.5, 10.5, 6), 'M15 15l5.5 5.5'],
+  coin: [circle(12, 12, 8.5), circle(12, 12, 5.5), 'M12 9v6', 'M10.3 10.3h3.4'],
 };
 
 /** icon('home', 20) -> <svg>. Tamanho padrão pequeno (20px); traço fino. */

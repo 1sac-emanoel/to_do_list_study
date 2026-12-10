@@ -6,8 +6,7 @@ import { readFileSync } from 'node:fs';
 
 import { deriveVars, contrastPairs, contrast } from '../web/js/palette.js';
 import { WORLDS, worldById, npcsForZone, titleFor } from '../web/js/worlds.js';
-import { AMBIENTES, allItems, isItemUnlocked, newlyUnlocked, nextItem, secondsMissing } from '../web/js/rewards.js';
-import { secNeeded } from '../web/js/engine.js';
+import { AMBIENTES, SURPRISES, allItems, nextSurprise, variantPrice, variantsOf } from '../web/js/rewards.js';
 import { plan } from '../web/js/audio.js';
 
 const rules = JSON.parse(readFileSync(new URL('../web/rules.json', import.meta.url), 'utf8'));
@@ -41,37 +40,31 @@ test('ritmos: três opções e o padrão é uma delas', () => {
   assert.ok(rules.paces.some((p) => p.step === rules.defaults.hoursPerLevel));
 });
 
-test('ambientes: 3 × 8 itens, com itens de ritmo (nível) e de mínimo (horas fixas)', () => {
+test('ambientes: 3 × 8 itens, cada um com preço em moedas', () => {
   assert.equal(AMBIENTES.length, 3);
   for (const a of AMBIENTES) {
     assert.equal(a.items.length, 8, a.id);
-    assert.ok(a.items.some((i) => i.kind === 'ritmo') && a.items.some((i) => i.kind === 'minimo'), a.id);
+    assert.ok(a.items.every((i) => Number.isFinite(i.price) && i.price > 0), a.id);
   }
   assert.equal(new Set(allItems().map((i) => i.id)).size, 24);
 });
 
-test('item de ritmo depende do nível; item de mínimo, das horas totais', () => {
-  const ritmo = allItems().find((i) => i.kind === 'ritmo' && i.level === 3);
-  const minimo = allItems().find((i) => i.kind === 'minimo');
-  assert.equal(isItemUnlocked(ritmo, { level: 2, totalSec: 99 * 3600 }), false);
-  assert.equal(isItemUnlocked(ritmo, { level: 3, totalSec: 0 }), true);
-  assert.equal(isItemUnlocked(minimo, { level: 50, totalSec: minimo.hours * 3600 - 1 }), false);
-  assert.equal(isItemUnlocked(minimo, { level: 1, totalSec: minimo.hours * 3600 }), true);
+test('item com variantes: a clássica não tem custo extra, as outras têm', () => {
+  const poltrona = allItems().find((i) => i.id === 'poltrona');
+  const variants = variantsOf(poltrona);
+  assert.ok(variants.length >= 2);
+  assert.equal(variantPrice(poltrona, 'classica'), 0);
+  assert.ok(variants.some((v) => v.id !== 'classica' && v.priceDelta > 0));
 });
 
-test('itens de ritmo chegam antes no ritmo rápido do que no calmo', () => {
-  const ritmo = allItems().find((i) => i.kind === 'ritmo' && i.level === 8);
-  const sec = (step) => (lv) => secNeeded(lv, step);
-  const faltaRapido = secondsMissing(ritmo, { level: 1, totalSec: 0 }, sec(0.25));
-  const faltaCalmo = secondsMissing(ritmo, { level: 1, totalSec: 0 }, sec(1));
-  assert.ok(faltaRapido < faltaCalmo);
-});
-
-test('newlyUnlocked lista só o que mudou e nextItem aponta o mais perto', () => {
-  const novos = newlyUnlocked({ level: 1, totalSec: 0 }, { level: 4, totalSec: 0 });
-  assert.ok(novos.length > 0 && novos.every((i) => isItemUnlocked(i, { level: 4, totalSec: 0 })));
-  const prox = nextItem({ level: 1, totalSec: 0 }, (lv) => secNeeded(lv, 0.5));
-  assert.ok(prox && prox.missing > 0 && prox.item);
+test('surpresas: 6 opções e nextSurprise devolve a próxima não desbloqueada', () => {
+  assert.equal(SURPRISES.length, 6);
+  const ids = SURPRISES.map((x) => x.id);
+  const primeira = nextSurprise([]);
+  assert.equal(primeira.id, ids[0]);
+  const segunda = nextSurprise([ids[0]]);
+  assert.equal(segunda.id, ids[1]);
+  assert.equal(nextSurprise(ids), null);
 });
 
 test('NPCs e títulos existem para todas as zonas de cada mundo', () => {

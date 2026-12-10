@@ -7,10 +7,10 @@ import { isDark } from '../mode.js';
 import * as G from '../pixel/geometry.js';
 import { paintScene } from '../pixel/scenes.js';
 import { avatarURL, spriteURL } from '../pixel/sprites.js';
-import { allItems, isItemUnlocked, nextItem } from '../rewards.js';
 import * as st from '../state.js';
 import { npcsForZone } from '../worlds.js';
-import { bar, companionImg, itemRule, itemVisual } from './parts.js';
+import { bar, companionImg } from './parts.js';
+import { coinPill } from './ambiente.js';
 
 // ------------------------------------------------------------------ cenários (com cache)
 const sceneCache = new Map();
@@ -138,7 +138,6 @@ function openNode(level, d) {
   const cur = d.level.level;
   const zone = rules.zones[G.zoneOfLevel(level)];
   const missing = needed - d.level.hours;
-  const items = allItems().filter((it) => it.kind === 'ritmo' && it.level === level);
   const status = level < cur
     ? [icon('checkCircle', 18), 'Nível concluído']
     : level === cur ? [icon('pin', 18), 'Você está aqui'] : [icon('lock', 18), `Faltam ${fmtRemaining(missing)} de estudo`];
@@ -148,18 +147,8 @@ function openNode(level, d) {
     h('p', { class: 'node-zone muted small' }, `${zone.name} · ${st.world().name}`),
     h('p', { class: 'node-status' }, ...status),
     h('p', { class: 'muted' }, level === 1 ? 'Ponto de partida.' : `Exige ${fmtHours(needed)} de estudo acumulado.`),
-    items.length
-      ? h('div', { class: 'cele-rewards' },
-        h('h3', {}, items.length > 1 ? 'Itens deste nível' : 'Item deste nível'),
-        ...items.map((it) => {
-          const ok = isItemUnlocked(it, d.progress);
-          return h('div', { class: `reward-row${ok ? '' : ' locked'}` },
-            itemVisual(it.ambiente, it.id, 52),
-            h('div', { class: 'grow' }, h('strong', {}, it.name), h('div', { class: 'muted small' }, it.hint)),
-            ok ? h('span', { class: 'badge badge-ok' }, icon('check', 13), 'Restaurado') : h('span', { class: 'muted small lock-note' }, icon('lock', 14), itemRule(it)));
-        }),
-        h('a', { class: 'btn btn-small', href: '#/ambiente', onClick: close }, 'Ver no ambiente'))
-      : h('p', { class: 'muted small' }, 'Este nível não traz item, mas cada hora conta.'),
+    h('p', { class: 'muted small' }, 'Cada 10 minutos de foco rende moedas, que valem em qualquer cômodo da sua casa, na ordem que você quiser.'),
+    h('a', { class: 'btn btn-small', href: '#/ambiente', onClick: close }, icon('coin', 16), 'Ver a casa'),
     h('button', { class: 'btn btn-block', onClick: close }, 'Fechar')), { title: `Nível ${level}` });
 }
 
@@ -190,15 +179,12 @@ export function render(root, ctx = {}) {
     : null;
 
   // ----- cabeçalho fixo: progresso e próximo prêmio
-  const next = nextItem(d.progress, st.secForLevel);
   const head = h('div', { class: 'trail-head' },
     h('div', { class: 'grow' },
       h('strong', { class: 'trail-title' }, `Nível ${cur} · ${d.title}`),
       h('div', { class: 'muted small' }, `${zones[curZone].name} · ${world.name}`),
       bar(d.level.progress, { label: 'Progresso para o próximo nível' }),
-      next
-        ? h('div', { class: 'next-prize small' }, itemVisual(next.item.ambiente, next.item.id, 30), h('span', {}, `Próximo: ${next.item.name} · ${itemRule(next.item)} · faltam ${fmtRemaining(next.missing / 3600)}`))
-        : h('small', { class: 'muted' }, 'Você restaurou todos os ambientes!')),
+      h('div', { class: 'next-prize small' }, coinPill())),
     h('button', { class: 'btn btn-small', onClick: () => scrollToCurrent(true) }, icon('pin', 16), 'Meu nível'));
 
   // ----- cenários, um por região
@@ -232,13 +218,12 @@ export function render(root, ctx = {}) {
     const status = i < cur ? 'done' : i === cur ? 'current' : 'locked';
     const boss = i % G.PER === 0;
     const r = boss ? 31 : 26;
-    const rewards = allItems().filter((x) => x.kind === 'ritmo' && x.level === i);
     const hoursLabel = i === 1 ? 'início' : fmtHours(secNeeded(i, step) / 3600);
 
     const g = s('g', {
       class: `node ${status}${boss ? ' boss' : ''}`, transform: `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`,
       tabindex: 0, role: 'button',
-      'aria-label': `Nível ${i}, ${status === 'done' ? 'concluído' : status === 'current' ? 'seu nível atual' : 'bloqueado'}${rewards.length ? `, com prêmio: ${rewards.map((x) => x.name).join(', ')}` : ''}`,
+      'aria-label': `Nível ${i}, ${status === 'done' ? 'concluído' : status === 'current' ? 'seu nível atual' : 'bloqueado'}`,
       onClick: () => openNode(i, d),
       onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openNode(i, d); } },
     });
@@ -254,14 +239,6 @@ export function render(root, ctx = {}) {
       crown.setAttribute('x', -8); crown.setAttribute('y', -r - 8);
       crown.setAttribute('class', 'ico node-crown');
       g.append(crown);
-    }
-    if (rewards.length) {
-      const badge = s('g', { class: 'node-reward', transform: `translate(${r - 2} ${-r + 2})` },
-        s('polygon', { points: octagon(11) }));
-      const ic = icon(i <= cur ? 'gift' : 'lock', 14, { stroke: 1.8 });
-      ic.setAttribute('x', -7); ic.setAttribute('y', -7);
-      badge.append(ic);
-      g.append(badge);
     }
     if (status === 'current') {
       const you = s('g', { class: 'you' });

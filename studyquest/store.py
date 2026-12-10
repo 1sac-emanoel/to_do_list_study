@@ -127,6 +127,30 @@ def _avatar(raw) -> dict:
     }
 
 
+def _str_list(raw, item_max, list_max) -> list:
+    if not isinstance(raw, list):
+        return []
+    seen = []
+    for v in raw:
+        if isinstance(v, str) and v and v not in seen:
+            seen.append(v[:item_max])
+        if len(seen) >= list_max:
+            break
+    return seen
+
+
+def _str_map(raw, max_entries) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for k, v in raw.items():
+        if isinstance(k, str) and isinstance(v, str):
+            out[k[:40]] = v[:40]
+        if len(out) >= max_entries:
+            break
+    return out
+
+
 def clean_profile(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     equipped = raw.get("equipped") if isinstance(raw.get("equipped"), dict) else {}
@@ -151,6 +175,13 @@ def clean_profile(raw) -> dict:
         "equipped": {k[:20]: v[:40] for k, v in equipped.items()
                      if isinstance(k, str) and isinstance(v, str)},
         "onboarded": bool(raw.get("onboarded")),
+        # Economia da casa: moedas e o que já foi comprado.
+        "coins": _int(raw.get("coins"), 0, 999999, 0),
+        "ownedItems": _str_list(raw.get("ownedItems"), 40, 200),
+        "ownedVariants": _str_list(raw.get("ownedVariants"), 60, 200),
+        "activeVariants": _str_map(raw.get("activeVariants"), 200),
+        "ownedCast": _str_list(raw.get("ownedCast"), 60, 200),
+        "surprisesUnlocked": _str_list(raw.get("surprisesUnlocked"), 40, 50),
         "updatedAt": _int(raw.get("updatedAt"), 0, 10**14),
     }
 

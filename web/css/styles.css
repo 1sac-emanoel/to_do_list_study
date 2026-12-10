@@ -96,6 +96,10 @@ a { color: inherit; }
   text-decoration: none; font-family: var(--font-display); font-size: 0.65rem; padding: 8px 12px; border-radius: 99px; display: inline-flex; align-items: center;
   background: var(--lilac-soft); color: var(--primary-strong); border: 1.5px solid var(--lilac); white-space: nowrap;
 }
+.coin-pill {
+  display: inline-flex; align-items: center; gap: 5px; font-weight: 800; font-size: 0.85rem; padding: 6px 12px; border-radius: 99px;
+  background: color-mix(in srgb, var(--gold) 20%, var(--surface)); color: var(--primary-strong); border: 1.5px solid var(--gold); white-space: nowrap;
+}
 #view { padding: 16px 16px calc(120px + env(safe-area-inset-bottom)); outline: none; display: flex; flex-direction: column; gap: 14px; }
 .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
@@ -523,9 +527,11 @@ html[data-world="mosqueteiros"] .ring-center { padding: 0 22cqi; }
 .room-wrap { border-radius: 16px; background: radial-gradient(circle at 50% 45%, var(--surface-2), var(--surface) 75%); border: 1px solid var(--line); padding: 6px; max-width: 460px; width: 100%; margin: 0 auto; }
 .room-info { display: flex; flex-direction: column; gap: 8px; }
 .item-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.item-row { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 14px; background: var(--surface-2); }
+.item-row { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .item-row.locked .reward-visual { opacity: 0.55; filter: grayscale(0.5); }
 .item-row .reward-visual { min-width: 72px; }
+.item-row-top { display: flex; align-items: center; gap: 12px; }
+.item-row-actions { display: flex; justify-content: flex-end; }
 .seg:has(.seg-count) { flex-direction: column; gap: 0; line-height: 1.2; padding: 4px 2px; }
 .seg-count { display: block; font-size: 0.75rem; font-weight: 700; color: var(--muted); }
 .badge-ok { --c: var(--primary-strong); }

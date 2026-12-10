@@ -3,7 +3,7 @@
 // topo mais claro, face da esquerda média, face da direita escura.
 import { s } from './dom.js';
 import { mix } from './palette.js';
-import { ambienteById, isItemUnlocked } from './rewards.js';
+import { ambienteById } from './rewards.js';
 
 const TW = 40;
 const TH = 20;
@@ -175,9 +175,22 @@ const ITEMS = {
       g.append(s('path', { d: `M${cx - 4} ${cy - 6}q4 -2 6 1q-2 4 -5 3z`, fill: C.green }));
     },
   },
+  // A poltrona tem três visuais à venda (mesmo preço de base, aparência à escolha): clássica (de
+  // braços altos), moderna (baixa e comprida) e puff (um balão redondo, sem encosto).
   poltrona: {
     pos: [4.7, 4], foot: [1.2, 1.2],
-    draw: (g, C) => {
+    draw: (g, C, glowId, variant) => {
+      if (variant === 'moderna') {
+        box(g, 3.9, 3.5, 0, 1.5, 1.5, 6, mix(C.red, '#000000', 0.08));
+        box(g, 3.9, 4.75, 6, 1.5, 0.25, 10, mix(C.red, '#000000', 0.08));
+        box(g, 4.05, 3.65, 6, 1.2, 1.1, 2.2, mix(C.red, '#ffffff', 0.18));
+        return;
+      }
+      if (variant === 'puff') {
+        ball(g, 4.6, 4.1, 9, 10, C.acc);
+        ball(g, 4.3, 3.85, 15, 3.2, mix(C.acc, '#ffffff', 0.2));
+        return;
+      }
       box(g, 4.0, 3.6, 0, 1.3, 1.3, 12, C.red);
       box(g, 4.0, 4.6, 12, 1.3, 0.3, 24, C.red);
       box(g, 4.0, 3.6, 12, 0.25, 1.3, 11, mix(C.red, '#000000', 0.12));
@@ -349,15 +362,17 @@ function drawShell(g, ambiente, world, dark) {
 const depth = (it) => it.pos[0] + it.pos[1];
 
 /**
- * Desenha o ambiente. `progress` = { level, totalSec }; itens bloqueados aparecem só como contorno tracejado
- * e o cômodo fica mais escuro quanto menos itens foram restaurados.
+ * Desenha o ambiente. `owned` = lista (ou Set) dos ids dos itens já comprados; os que faltam
+ * aparecem só como contorno tracejado, e o cômodo fica mais escuro quanto menos foram comprados.
+ * `activeVariants` = { [itemId]: variantId } com o visual escolhido para cada item (quando tem mais de um).
  */
-export function roomSVG(ambienteId, world, progress, { dark = false, label } = {}) {
+export function roomSVG(ambienteId, world, owned, { dark = false, label, activeVariants = {} } = {}) {
   const ambiente = ambienteById(ambienteId);
+  const ownedSet = owned instanceof Set ? owned : new Set(owned);
   const C = colorsFor(world, dark);
   const root = s('svg', {
     class: 'iso-room', viewBox: '-140 -140 280 280', role: 'img',
-    'aria-label': label || `${ambiente.name}: ${ambiente.items.filter((it) => isItemUnlocked(it, progress)).length} de ${ambiente.items.length} itens restaurados`,
+    'aria-label': label || `${ambiente.name}: ${ambiente.items.filter((it) => ownedSet.has(it.id)).length} de ${ambiente.items.length} itens comprados`,
   });
   const defs = s('defs');
   const gold = glowDef(C.gold);
@@ -370,7 +385,7 @@ export function roomSVG(ambienteId, world, progress, { dark = false, label } = {
   root.append(g);
   drawShell(g, ambiente, world, dark);
 
-  const list = ambiente.items.map((it) => ({ ...it, ...ITEMS[it.id], unlocked: isItemUnlocked(it, progress) })).sort((a, b) => depth(a) - depth(b));
+  const list = ambiente.items.map((it) => ({ ...it, ...ITEMS[it.id], unlocked: ownedSet.has(it.id) })).sort((a, b) => depth(a) - depth(b));
   const glowFor = (it) => (it.id === 'lareira' ? fire : it.id === 'luminaria' ? warm : it.id === 'mesaleitura' ? green : it.id === 'lanterna' ? warm : gold);
   const lights = [];
   for (const it of list) {
@@ -386,7 +401,7 @@ export function roomSVG(ambienteId, world, progress, { dark = false, label } = {
       continue;
     }
     const item = s('g', { class: `iso-item iso-${it.id}` });
-    it.draw(item, C, glowFor(it).id);
+    it.draw(item, C, glowFor(it).id, activeVariants[it.id] || 'classica');
     g.append(item);
     if (it.light) lights.push(it);
   }
@@ -417,7 +432,7 @@ export function roomSVG(ambienteId, world, progress, { dark = false, label } = {
 }
 
 /** Miniatura de um item sozinho (para listas e para os painéis de nível). */
-export function itemIcon(ambienteId, itemId, world, { size = 56, dark = false } = {}) {
+export function itemIcon(ambienteId, itemId, world, { size = 56, dark = false, variant = 'classica' } = {}) {
   const def = ITEMS[itemId];
   const C = colorsFor(world, dark);
   const svg = s('svg', { class: 'iso-icon', width: size, height: size, viewBox: '-50 -102 100 118', 'aria-hidden': 'true' });
@@ -430,7 +445,7 @@ export function itemIcon(ambienteId, itemId, world, { size = 56, dark = false } 
     // itens de parede: desenha uma mini parede para dar contexto
     g.append(s('polygon', { points: pts([P(0, 0, WH), P(6, 0, WH), P(6, 0, 0), P(0, 0, 0)]), fill: mix(world.colors.paper, world.colors.primary, 0.2), opacity: 0.8 }));
   }
-  def.draw(g, C, gl.id);
+  def.draw(g, C, gl.id, variant);
   svg.append(g);
   void ambienteId;
   return svg;

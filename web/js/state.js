@@ -6,7 +6,7 @@ import {
 } from './engine.js';
 import { uid } from './dom.js';
 import { WORLDS, DEFAULT_WORLD, worldById, titleFor } from './worlds.js';
-import { newlyUnlocked } from './rewards.js';
+import { nextSurprise } from './rewards.js';
 
 export const MAX_PARTS = 3;
 export const RULES_VERSION = 3;
@@ -42,13 +42,20 @@ function defaults() {
       rulesV: RULES_VERSION,
       onboarded: false,
       updatedAt: 0,
+      // Economia da casa: moedas e o que já foi comprado.
+      coins: 0,
+      ownedItems: [],
+      ownedVariants: [],
+      activeVariants: {},
+      ownedCast: [],
+      surprisesUnlocked: [],
     },
     tasks: [],
     sessions: [],
     // Só deste aparelho (nunca sincroniza):
     timer: { status: 'idle', startedAt: 0, accMs: 0, sessionStart: 0, taskId: null, partId: null, themeId: null },
     sync: { serverUrl: '', token: '', lastSync: 0 },
-    local: { tutorialSeen: false, ambiente: '', groups: {} },
+    local: { tutorialSeen: false, ambiente: '', groups: {}, adsToday: { date: '', count: 0 } },
   };
 }
 
@@ -77,6 +84,16 @@ export function normalizeProfile(raw) {
   }
   if (!Array.isArray(rules.paces) || !rules.paces.some((x) => x.step === p.hoursPerLevel)) p.hoursPerLevel = rules.defaults.hoursPerLevel;
   if (!p.memberId) p.memberId = uid();
+  // Economia da casa: moedas e o que já foi comprado (tudo listas/objeto de strings, sem truques).
+  p.coins = Number.isFinite(p.coins) ? Math.max(0, Math.min(999999, Math.round(p.coins))) : 0;
+  const strList = (v, max) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === 'string' && x))].slice(0, max) : []);
+  p.ownedItems = strList(p.ownedItems, 200);
+  p.ownedVariants = strList(p.ownedVariants, 200);
+  p.ownedCast = strList(p.ownedCast, 200);
+  p.surprisesUnlocked = strList(p.surprisesUnlocked, 50);
+  p.activeVariants = p.activeVariants && typeof p.activeVariants === 'object' && !Array.isArray(p.activeVariants)
+    ? Object.fromEntries(Object.entries(p.activeVariants).filter(([k, v]) => typeof k === 'string' && typeof v === 'string').slice(0, 200))
+    : {};
   return p;
 }
 
@@ -221,6 +238,73 @@ export function setLocal(patch) {
   commit((s) => Object.assign(s.local, patch), { sync: false });
 }
 
+// ---------------------------------------------------------------- economia da casa
+export const coins = () => state.profile.coins;
+export const ownsItem = (itemId) => state.profile.ownedItems.includes(itemId);
+export const ownsVariant = (itemId, variantId) => variantId === 'classica' || state.profile.ownedVariants.includes(`${itemId}:${variantId}`);
+export const activeVariant = (itemId) => state.profile.activeVariants[itemId] || 'classica';
+export const ownsCast = (worldId, castId) => state.profile.ownedCast.includes(`${worldId}:${castId}`);
+
+/** Compra um item do cômodo com moedas. Devolve { ok, reason }. */
+export function buyItem(itemId, price) {
+  if (ownsItem(itemId)) return { ok: false, reason: 'ja-tem' };
+  if (state.profile.coins < price) return { ok: false, reason: 'sem-moedas' };
+  commit((s) => {
+    s.profile.coins -= price;
+    s.profile.ownedItems = [...s.profile.ownedItems, itemId];
+  });
+  return { ok: true };
+}
+
+/** Compra um visual extra para um item já comprado. */
+export function buyVariant(itemId, variantId, priceDelta) {
+  if (!ownsItem(itemId)) return { ok: false, reason: 'sem-item' };
+  if (ownsVariant(itemId, variantId)) return { ok: false, reason: 'ja-tem' };
+  if (state.profile.coins < priceDelta) return { ok: false, reason: 'sem-moedas' };
+  commit((s) => {
+    s.profile.coins -= priceDelta;
+    s.profile.ownedVariants = [...s.profile.ownedVariants, `${itemId}:${variantId}`];
+    s.profile.activeVariants = { ...s.profile.activeVariants, [itemId]: variantId };
+  });
+  return { ok: true };
+}
+
+/** Troca o visual em uso de um item (grátis entre visuais já comprados). */
+export function setActiveVariant(itemId, variantId) {
+  if (!ownsVariant(itemId, variantId)) return;
+  commit((s) => { s.profile.activeVariants = { ...s.profile.activeVariants, [itemId]: variantId }; });
+}
+
+/** Compra um personagem do mundo literário para morar na casa. */
+export function buyCast(worldId, castId, price) {
+  const key = `${worldId}:${castId}`;
+  if (state.profile.ownedCast.includes(key)) return { ok: false, reason: 'ja-tem' };
+  if (state.profile.coins < price) return { ok: false, reason: 'sem-moedas' };
+  commit((s) => {
+    s.profile.coins -= price;
+    s.profile.ownedCast = [...s.profile.ownedCast, key];
+  });
+  return { ok: true };
+}
+
+/** Quantos anúncios (simulados) ainda restam hoje, pelo limite de studyquest/rules.json. */
+export function adsLeftToday() {
+  const cap = (rules.economy && rules.economy.ads && rules.economy.ads.dailyCap) || 0;
+  const ads = state.local.adsToday;
+  const used = ads && ads.date === today() ? ads.count : 0;
+  return Math.max(0, cap - used);
+}
+
+/** Credita o bônus de um "anúncio" assistido (tela simulada: este ambiente não integra um SDK de anúncios real). */
+export function creditAdBonus(amount) {
+  commit((s) => {
+    s.profile.coins = Math.min(999999, s.profile.coins + amount);
+    const t = today();
+    const used = s.local.adsToday && s.local.adsToday.date === t ? s.local.adsToday.count : 0;
+    s.local.adsToday = { date: t, count: used + 1 };
+  });
+}
+
 // ---------------------------------------------------------------- tarefas
 /** `parts`: lista de títulos (ou { id, title, done }) com no máximo 3 partes. */
 function buildParts(list, old = []) {
@@ -339,7 +423,7 @@ export function setTimerTarget({ taskId, partId = null, themeId }) {
   commit((s) => Object.assign(s.timer, { taskId, partId, themeId }), { sync: false });
 }
 
-/** Conclui o estudo: grava a sessão e devolve o que mudou (para celebrar). */
+/** Conclui o estudo: grava a sessão, paga as moedas do foco e devolve o que mudou (para celebrar). */
 export function stopTimer() {
   const t = state.timer;
   const sec = Math.min(MAX_SESSION_SEC, Math.round(timerElapsedMs() / 1000));
@@ -353,19 +437,43 @@ export function stopTimer() {
     id: uid(), start: t.sessionStart, end: Date.now(), sec,
     taskId: t.taskId, partId: t.partId || null, themeId: t.themeId, date: dateKey(t.sessionStart),
   };
+  // A cada 10 min de foco, um tanto de moedas (studyquest/rules.json → economy.coinsPerTenMin).
+  const eco = rules.economy || { coinsPerTenMin: 5, streakBonusCoins: 0, streakSurpriseCoins: 0 };
+  const studyCoins = Math.floor(sec / 600) * eco.coinsPerTenMin;
   commit((s) => {
     s.sessions.push(session);
     s.timer = idleTimer(t.themeId);
+    s.profile.coins = Math.min(999999, s.profile.coins + studyCoins);
   });
   const after = derived();
-  const newItems = newlyUnlocked(before.progress, after.progress);
+  const streakBefore = before.streak.current;
+  const streakAfter = after.streak.current;
+
+  // A cada 2 dias de ofensiva, um bônus; a cada 7 dias, também uma surpresa escondida.
+  let streakCoins = 0;
+  let surprise = null;
+  if (streakAfter > streakBefore) {
+    if (streakAfter % 2 === 0) streakCoins += eco.streakBonusCoins || 0;
+    if (streakAfter % 7 === 0) {
+      surprise = nextSurprise(state.profile.surprisesUnlocked);
+      streakCoins += eco.streakSurpriseCoins || 0;
+    }
+  }
+  if (streakCoins > 0 || surprise) {
+    commit((s) => {
+      if (streakCoins > 0) s.profile.coins = Math.min(999999, s.profile.coins + streakCoins);
+      if (surprise) s.profile.surprisesUnlocked = [...s.profile.surprisesUnlocked, surprise.id];
+    });
+  }
+
   return {
     session,
     levelBefore: before.level.level,
     levelAfter: after.level.level,
-    streakBefore: before.streak.current,
-    streakAfter: after.streak.current,
-    newItems,
+    streakBefore,
+    streakAfter,
+    coinsEarned: studyCoins + streakCoins,
+    surprise,
   };
 }
 
