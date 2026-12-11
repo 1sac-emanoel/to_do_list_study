@@ -1,4 +1,4 @@
-/* StudyQuest — dez mundos literários (domínio público). Cada tema tem paleta clara e escura:
+/* Scriba Quest — dez mundos literários (domínio público). Cada tema tem paleta clara e escura:
    o modo vem de <html data-mode="claro|escuro"> e o tema de <html data-world>. */
 
 /* As cores vêm do tema literário escolhido: theme.js calcula a paleta (palette.js) e escreve estas variáveis em <html>.
@@ -82,18 +82,20 @@ a { color: inherit; }
   #app { box-shadow: 0 0 0 1px color-mix(in srgb, var(--lilac) 40%, transparent), 0 30px 80px -30px var(--glow); background: color-mix(in srgb, var(--bg) 80%, transparent); }
 }
 .topbar {
-  position: sticky; top: 0; z-index: 15; height: 68px; padding: 0 16px; padding-top: env(safe-area-inset-top);
-  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 15; min-height: 68px; padding: 0 16px; padding-top: env(safe-area-inset-top);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(10px);
   border-bottom: 1.5px solid var(--edge);
 }
-.top-actions { display: flex; align-items: center; gap: 8px; }
+.top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .icon-btn-sm { width: 38px; height: 38px; }
 .chip-streak { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; color: var(--accent); }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 800; color: var(--primary-strong); letter-spacing: 0.2px; font-family: var(--font-display); }
-.brand img { border-radius: 9px; }
+/* min-width: 0 deixa o flex item encolher de verdade (senão o texto força o topbar a crescer/quebrar em telas estreitas) */
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--primary-strong); letter-spacing: 0.2px; font-family: var(--font-display); min-width: 0; flex: 1 1 auto; }
+.brand img { border-radius: 9px; flex: none; }
+.brand span { font-size: clamp(0.56rem, 4vw, 1rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chip-level {
-  text-decoration: none; font-family: var(--font-display); font-size: 0.65rem; padding: 8px 12px; border-radius: 99px; display: inline-flex; align-items: center;
+  text-decoration: none; font-family: var(--font-display); font-size: 0.65rem; padding: 8px 10px; border-radius: 99px; display: inline-flex; align-items: center; flex: none;
   background: var(--lilac-soft); color: var(--primary-strong); border: 1.5px solid var(--lilac); white-space: nowrap;
 }
 .coin-pill {

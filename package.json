@@ -2,7 +2,7 @@
   "name": "studyquest",
   "version": "1.0.0",
   "private": true,
-  "description": "StudyQuest: cronômetro de estudos com tarefas, ofensivas, níveis e prêmios (PC e celular).",
+  "description": "Scriba Quest: cronômetro de estudos com tarefas, ofensivas, níveis e prêmios (PC e celular).",
   "scripts": {
     "test": "node --test tests/engine.test.mjs tests/app.test.mjs",
     "start": "python run.py",

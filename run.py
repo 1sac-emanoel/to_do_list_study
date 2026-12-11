@@ -1,4 +1,4 @@
-"""Inicia o StudyQuest no computador.
+"""Inicia o Scriba Quest no computador.
 
     python run.py                 # abre em http://127.0.0.1:8000
     python run.py --lan           # também acessível pelo celular (mesma rede Wi-Fi)
@@ -39,7 +39,7 @@ def print_report(db_path: str | None) -> None:
     r = report(state, date.today().isoformat(), rules)
     names = {t["id"]: t["name"] for t in rules["themes"]}
     lvl = r["level"]
-    print(f"\n📚 StudyQuest — relatório de {r['today']}")
+    print(f"\n📚 Scriba Quest — relatório de {r['today']}")
     print(f"Nível {lvl['level']} ({r['title']}) · {r['totalHours']} h estudadas no total")
     print(f"Ofensiva: {r['streak']['current']} dia(s) (recorde: {r['streak']['best']})")
     print(f"📈 Índice de desempenho: {r['index']['index']}/100 — {r['index']['label']} "
@@ -54,7 +54,7 @@ def print_report(db_path: str | None) -> None:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="StudyQuest")
+    p = argparse.ArgumentParser(description="Scriba Quest")
     p.add_argument("--host", default=None, help="endereço (padrão 127.0.0.1)")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--lan", action="store_true", help="aceitar conexões do celular na rede local")
@@ -69,7 +69,7 @@ def main() -> None:
 
     host = args.host or ("0.0.0.0" if args.lan else "127.0.0.1")
     url = f"http://127.0.0.1:{args.port}"
-    print(f"\n  StudyQuest rodando em {url}")
+    print(f"\n  Scriba Quest rodando em {url}")
     if host == "0.0.0.0":
         print(f"  No celular (mesmo Wi-Fi): http://{lan_ip()}:{args.port}")
         print("  Dica: defina STUDYQUEST_TOKEN para proteger seus dados.")

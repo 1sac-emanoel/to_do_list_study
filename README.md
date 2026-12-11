@@ -1,11 +1,14 @@
-# 📚 StudyQuest
+# 📚 Scriba Quest
 
 App de estudos que funciona no **PC e no celular**: cronômetro estilo YPT, tarefas com descrição,
 ofensivas 🔥, índice de desempenho, níveis por horas estudadas e uma casa isométrica mobiliada com
 moedas ganhas estudando.
-Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza com o PC.
+Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza com uma conta própria
+num servidor — o seu PC, ou um servidor hospedado que todo mundo pode usar (veja "Hospedando pra
+todo mundo usar" mais abaixo).
 
-- **Python** — regras de gamificação, API (FastAPI), banco SQLite, sincronização e relatório no terminal.
+- **Python** — regras de gamificação, API (FastAPI), contas/login, banco (SQLite local ou Postgres
+  hospedado), sincronização e relatório no terminal.
 - **JavaScript** (sem framework e sem etapa de build) — a interface, que roda no navegador, como PWA e como APK (Capacitor).
 
 ## O que o app tem
@@ -23,7 +26,7 @@ Tudo é salvo no próprio aparelho (funciona offline) e, se quiser, sincroniza c
 | 🗺️ **Trilha** | Botão central da barra inferior: um mapa em pixel art do nível 1 ao 50, dividido em 10 regiões de 5 níveis (Floresta, Colinas e Torres, Rio, Montanha, Vale das Brasas, Reino das Nuvens, Minas de Cristal, Picos Gelados, Bosque das Estrelas e Biblioteca Infinita). O cenário, as cores e os personagens seguem o seu tema literário. Regiões ainda não alcançadas ficam na névoa. |
 | 📚 **10 temas literários** | Sherwood (Robin Hood), Maravilhas (Alice), Oz, Mosqueteiros, La Mancha (Dom Quixote), Baker Street (Sherlock Holmes), Transilvânia (Drácula), Nautilus (Vinte Mil Léguas), Ítaca (Odisseia) e Camelot (Rei Arthur). Todos são obras e personagens de **domínio público**. Cada tema muda a paleta, o formato do **relógio** (alvo, relógio de bolso, tijolo amarelo, escudo, moinho, escotilha…), os personagens, os cenários, os **ornamentos nos cantos dos cartões** e a **trilha sonora**. |
 | 🧑‍🎤 **Avatar e tutorial** | Você cria o seu avatar (pele, cabelo e penteado) com o herói do tema, com uma leve respiração em CSS. O **tutorial** é um filme curto com esse avatar, legendado, com trilha sonora do tema (opcional) e que respeita “reduzir movimento”. Um sting de abertura (sintetizado, sem arquivo de áudio) toca quando o tema é escolhido ou trocado. |
-| 🔐 **Entrada** | Tela com apelido, e-mail, telefone (os dois opcionais) e tema. **Não há senha**: o perfil fica neste aparelho e, se você sincronizar, no seu servidor. Não é uma conta segura. |
+| 🔐 **Entrada** | Tela com apelido, e-mail, telefone (os dois opcionais) e tema — fica só neste aparelho. Pra sincronizar com um servidor (seu PC ou hospedado), cada pessoa cria **conta própria** (usuário + senha, com hash) em Perfil → Sincronizar: cada conta só enxerga o próprio estado. |
 | 🎯 **Temas de estudo** | Matemática, Português e Redação, Idiomas, Ciências da Natureza, Humanas, Programação, Concursos e Vestibular, Leitura e Resumos. Você escolhe os seus. |
 | 🌙 **Visual** | Cada tema tem cores próprias em **modo claro e escuro** (automático, claro ou escuro, em Perfil → Aparência). As cores são calculadas por código com contraste mínimo garantido (texto 7:1, botões e links 4,5:1). Ícones só de contorno; cenários, personagens e ambientes são gerados por código, sem imagens. |
 
@@ -38,7 +41,8 @@ pip install -r requirements.txt
 python run.py
 ```
 
-O navegador abre em `http://127.0.0.1:8000`. Os dados do servidor ficam em `data/studyquest.db`.
+O navegador abre em `http://127.0.0.1:8000`. Os dados do servidor ficam em `data/studyquest.db`
+(SQLite local — veja "Hospedando pra todo mundo usar" pra usar Postgres de verdade).
 
 Relatório da semana direto no terminal: `python run.py --report`
 
@@ -119,10 +123,40 @@ tests/                 pytest + node:test (as duas implementações são compara
 scripts/               gerador dos fixtures de paridade
 ```
 
-**Sincronização:** cada aparelho guarda tudo localmente. Ao sincronizar, o servidor faz a união das
-sessões (nenhum estudo se perde), fica com a versão mais recente de cada tarefa e do perfil, e devolve
-o resultado. O cronômetro em andamento nunca é sincronizado. Se o PC ficar acessível fora de casa,
-defina `STUDYQUEST_TOKEN` antes de rodar o servidor e use o mesmo token no app.
+**Sincronização:** cada aparelho guarda tudo localmente. Ao entrar com usuário e senha (Perfil →
+Sincronizar), o servidor faz a união das sessões daquela conta (nenhum estudo se perde), fica com a
+versão mais recente de cada tarefa e do perfil, e devolve o resultado — é assim que dois aparelhos
+(celular + PC) com o mesmo login ficam iguais. O cronômetro em andamento nunca é sincronizado.
+
+## Hospedando pra todo mundo usar
+
+Por padrão o servidor usa SQLite num arquivo (bom só para você, no seu PC). Pra um servidor único
+que várias pessoas usem ao mesmo tempo, sem depender do seu computador ligado, a receita gratuita é
+**Postgres na [Neon](https://neon.com)** (banco) + **web service grátis no [Render](https://render.com)**
+(onde o Python roda):
+
+1. **Banco:** crie uma conta na Neon, crie um projeto e copie a *connection string* (começa com
+   `postgresql://...`).
+2. **Servidor:** crie uma conta no Render → *New → Web Service* → aponte pro seu repositório do
+   GitHub. Configure:
+   - **Build command:** `pip install -r requirements.txt`
+   - **Start command:** `uvicorn studyquest.api:create_app --factory --host 0.0.0.0 --port $PORT`
+   - **Variáveis de ambiente:**
+     - `DATABASE_URL` = a connection string da Neon
+     - `STUDYQUEST_TOKEN` = uma senha sua (opcional) — quem não tiver esse código não consegue
+       *criar* conta nova (login de quem já tem conta não precisa dele)
+     - `STUDYQUEST_CORS_ORIGINS` = o(s) endereço(s) de onde o app é aberto (ex.:
+       `https://seu-app.onrender.com`); deixe sem definir enquanto estiver testando
+   - Plano **Free**.
+3. No app (PWA ou APK), em **Perfil → Sincronizar**, ponha o endereço que o Render deu (algo como
+   `https://seu-app.onrender.com`) e crie sua conta.
+4. **Evitar hibernação:** o plano free do Render dorme sem tráfego por 15 min (leva ~1 min pra
+   acordar) e o Postgres da Neon "escala a zero" sozinho (acorda na primeira consulta, sem ação
+   manual). Um serviço gratuito de ping (ex. [UptimeRobot](https://uptimerobot.com)) batendo em
+   `/api/health` a cada ~10 min mantém os dois acordados pra quem usa com regularidade.
+
+Essas duas camadas free não custam nada e não expiram (ao contrário do Postgres grátis do próprio
+Render, que some em 30 dias) — só têm limite de uso, improvável de estourar com poucas pessoas.
 
 ## Testes
 
@@ -149,7 +183,7 @@ Os temas usam só obras e personagens de domínio público (Robin Hood, Alice, O
 - Os dados do aparelho vivem no navegador/app: se limpar os dados do navegador ou desinstalar, perde tudo
   que não foi sincronizado. Use **Perfil → Exportar** para fazer backup.
 - Abrir o mesmo app em duas abas ao mesmo tempo pode fazer uma sobrescrever a outra.
-- **Não há senha nem conta segura.** O apelido, o e-mail e o telefone servem só para você se reconhecer; quem acessar o seu servidor (ou o aparelho) vê os dados. Use `STUDYQUEST_TOKEN` se expuser o servidor.
+- **Login simples.** A conta (usuário + senha) protege a sincronização, mas não há recuperação de senha, verificação de e-mail nem limite de tentativas persistente entre reinícios do servidor (o limite de tentativas de login/cadastro é por processo, em memória).
 - O estudo em grupo exige que todos usem o **mesmo servidor** (o seu PC com `--lan`, ou outro hospedado). Sem ele, o resto do app funciona normalmente.
 - A trilha sonora e o sting de abertura só tocam depois de um toque na tela (regra dos navegadores) e são sintetizados no aparelho, então o timbre varia um pouco entre aparelhos.
 - O fuso horário é o do aparelho; um estudo que atravessa a meia-noite conta no dia em que começou.

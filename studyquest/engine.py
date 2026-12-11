@@ -1,4 +1,4 @@
-"""Regras de gamificação do StudyQuest.
+"""Regras de gamificação do Scriba Quest.
 
 Este módulo é o "espelho" de ``web/js/engine.js``: as duas implementações
 seguem exatamente as mesmas fórmulas e são comparadas nos testes por meio de

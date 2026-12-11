@@ -1,6 +1,6 @@
 {
-  "name": "StudyQuest",
-  "short_name": "StudyQuest",
+  "name": "Scriba Quest",
+  "short_name": "Scriba Quest",
   "description": "Cronômetro de estudos com tarefas, ofensivas, níveis e prêmios.",
   "lang": "pt-BR",
   "start_url": "./index.html",

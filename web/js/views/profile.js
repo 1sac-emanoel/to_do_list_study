@@ -154,7 +154,7 @@ function syncCard() {
           h('label', { class: 'field' }, h('span', {}, 'Usuário'), member),
           h('label', { class: 'field' }, h('span', {}, 'Senha'), pass)),
     statusEl,
-    h('div', { class: 'row gap' },
+    h('div', { class: 'row gap wrap' },
       h('button', {
         class: 'btn', onClick: async () => {
           saveServer();
@@ -165,7 +165,7 @@ function syncCard() {
         },
       }, 'Testar'),
       logged
-        ? h('button', { class: 'btn grow', onClick: () => { logout(); } }, 'Sair da conta')
+        ? h('button', { class: 'btn', style: { flex: '1 1 150px' }, onClick: () => { logout(); } }, 'Sair da conta')
         : h('button', {
             class: 'btn', onClick: async () => {
               saveServer();
@@ -175,13 +175,13 @@ function syncCard() {
           }, 'Criar conta'),
       logged
         ? h('button', {
-            class: 'btn btn-primary grow', onClick: async () => {
+            class: 'btn btn-primary', style: { flex: '1 1 150px' }, onClick: async () => {
               const ok = await syncNow();
               if (ok) toast('Tudo sincronizado!');
             },
           }, 'Sincronizar agora')
         : h('button', {
-            class: 'btn btn-primary grow', onClick: async () => {
+            class: 'btn btn-primary', style: { flex: '1 1 150px' }, onClick: async () => {
               saveServer();
               try { await login(member.value.trim(), pass.value); toast('Login feito — já sincronizando.'); await syncNow(); }
               catch (err) { toast(err.message || 'Não foi possível entrar.'); }
@@ -240,5 +240,5 @@ export function render(root) {
     accordionSection('Tutorial', 'film', tutorialCard()),
     accordionSection('Sincronizar com o PC', 'cloud', syncCard()),
     accordionSection('Seus dados', 'download', dataCard()),
-    h('p', { class: 'muted small center' }, 'StudyQuest 3.0 · feito para estudar sem pressão'));
+    h('p', { class: 'muted small center' }, 'Scriba Quest 3.0 · feito para estudar sem pressão'));
 }

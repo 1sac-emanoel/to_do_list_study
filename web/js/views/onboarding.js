@@ -69,7 +69,7 @@ export function openOnboarding(onDone) {
       });
       body.append(
         h('div', { class: 'onb-ico', 'aria-hidden': 'true' }, icon('book', 34, { stroke: 1.4 })),
-        h('h2', {}, 'Bem-vindo ao StudyQuest!'),
+        h('h2', {}, 'Bem-vindo ao Scriba Quest!'),
         h('p', { class: 'muted' }, 'Estude, suba de nível e restaure um ambiente inteiro. Vamos criar o seu perfil.'),
         h('form', {
           class: 'form', novalidate: true,
@@ -82,7 +82,7 @@ export function openOnboarding(onDone) {
         h('p', { class: 'muted small' }, worldById(draft.worldId).blurb),
         h('button', { type: 'submit', class: 'btn btn-primary btn-block' }, 'Continuar')),
         h('p', { class: 'muted small center' }, 'Sem senha: seu perfil fica salvo neste aparelho e, se você sincronizar, no seu servidor.'),
-        h('button', { type: 'button', class: 'link-btn', onClick: () => { step = 'device'; draw(); } }, 'Já uso o StudyQuest em outro aparelho'));
+        h('button', { type: 'button', class: 'link-btn', onClick: () => { step = 'device'; draw(); } }, 'Já uso o Scriba Quest em outro aparelho'));
       const firstBad = body.querySelector('[aria-invalid="true"]');
       if (firstBad) firstBad.focus();
     }

@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Dados do estudo ficam no aparelho (localStorage); a API nunca é guardada em cache.
-const CACHE = 'studyquest-v4';
+const CACHE = 'studyquest-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'rules.json', 'css/styles.css',
   'fonts/press-start-2p.woff2',

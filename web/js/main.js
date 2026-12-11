@@ -104,7 +104,7 @@ window.addEventListener('pointercancel', released, true);
 function tick() {
   const tm = st.getState().timer;
   if (shown === 'inicio') home.tick();
-  document.title = tm.status === 'idle' ? 'StudyQuest' : `${fmtHMS(st.timerElapsedMs() / 1000)}${tm.status === 'paused' ? ' (pausa)' : ''} · StudyQuest`;
+  document.title = tm.status === 'idle' ? 'Scriba Quest' : `${fmtHMS(st.timerElapsedMs() / 1000)}${tm.status === 'paused' ? ' (pausa)' : ''} · Scriba Quest`;
   const day = dateKey(Date.now());
   if (lastDay && day !== lastDay) render(); // virou o dia: ofensiva, meta e calendário mudam
   lastDay = day;

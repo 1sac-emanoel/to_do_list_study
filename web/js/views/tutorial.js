@@ -36,7 +36,7 @@ function makeScenes(ctx) {
   return [
     {
       dur: 6500,
-      caption: `Oi, ${nick}! Eu sou o seu avatar em ${world.name}. Vou mostrar como o StudyQuest funciona.`,
+      caption: `Oi, ${nick}! Eu sou o seu avatar em ${world.name}. Vou mostrar como o Scriba Quest funciona.`,
       build() {
         const hero = sprite(me, 96, 128, 'tut-hero');
         const bubble = h('div', { class: 'tut-bubble' }, `Olá, ${nick}!`);
@@ -200,7 +200,7 @@ export function openTutorial() {
 
   let teardown = () => {};
   openSheet((close) => {
-    const stage = h('div', { class: 'tut-stage', role: 'img', 'aria-label': 'Tutorial animado do StudyQuest' });
+    const stage = h('div', { class: 'tut-stage', role: 'img', 'aria-label': 'Tutorial animado do Scriba Quest' });
     const caption = h('p', { class: 'tut-caption', 'aria-live': 'polite' });
     const fill = h('div', { class: 'bar-fill' });
     const progress = h('div', { class: 'bar', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Andamento do tutorial' }, fill);

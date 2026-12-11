@@ -1,4 +1,4 @@
-// Regras de gamificação do StudyQuest (JavaScript puro, sem DOM).
+// Regras de gamificação do Scriba Quest (JavaScript puro, sem DOM).
 //
 // Espelho de studyquest/engine.py — as duas versões seguem as mesmas
 // fórmulas e são comparadas nos testes (tests/fixtures/parity.json).

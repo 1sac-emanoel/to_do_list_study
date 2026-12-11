@@ -235,7 +235,7 @@ function groupDetail(code) {
   const title = snap.kind === 'boss' ? gworld.boss : gworld.bridge;
   const note = message ? h('p', { class: 'sync-status', role: 'status', 'data-kind': message.endsWith('…') ? 'busy' : 'error' }, message) : null;
   const share = async () => {
-    const text = `Vem estudar comigo no StudyQuest! Código do grupo: ${snap.code}`;
+    const text = `Vem estudar comigo no Scriba Quest! Código do grupo: ${snap.code}`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(snap.code); toast('Código copiado!'); }

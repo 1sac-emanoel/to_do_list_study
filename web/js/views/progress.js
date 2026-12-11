@@ -76,20 +76,36 @@ function streakCard(d) {
       'menos', ...[0, 1, 2, 3, 4].map((l) => h('i', { class: `heat l${l}` })), 'mais'));
 }
 
-/** Agrupa os dias do período em até ~7 baldes (dias, se o período for curto; faixas de dias, se for longo). */
+const MONTH_SHORT = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** Agrupa os dias do período: dias (7), faixas de ~5 dias (30) ou meses-calendário (90). */
 function rangeCard(d) {
   const days = range;
-  const size = Math.max(1, Math.ceil(days / 7));
   const ordered = [];
   for (let i = days - 1; i >= 0; i--) ordered.push(addDays(d.today, -i)); // do mais antigo ao mais novo
-  const buckets = [];
-  for (let end = ordered.length; end > 0; end -= size) buckets.unshift(ordered.slice(Math.max(0, end - size), end));
+
+  let buckets;
+  if (range === 90) {
+    // "Últimos 3 meses": cada barra é um mês-calendário, não uma janela fixa de dias.
+    const byMonth = new Map();
+    for (const date of ordered) {
+      const key = date.slice(0, 7); // 'YYYY-MM'
+      if (!byMonth.has(key)) byMonth.set(key, []);
+      byMonth.get(key).push(date);
+    }
+    buckets = [...byMonth.values()];
+  } else {
+    const size = Math.max(1, Math.ceil(days / 7));
+    buckets = [];
+    for (let end = ordered.length; end > 0; end -= size) buckets.unshift(ordered.slice(Math.max(0, end - size), end));
+  }
 
   const totals = buckets.map((b) => b.reduce((sum, x) => sum + (d.totals[x] || 0), 0));
   const total = totals.reduce((a, b) => a + b, 0);
-  const goalLine = d.goalSec * size;
+  const goalLine = d.goalSec * (days / buckets.length); // tamanho médio do balde (exato quando os baldes são uniformes)
   const max = Math.max(goalLine, ...totals, 1);
   const labelFor = (bucket) => {
+    if (range === 90) return MONTH_SHORT[Number(bucket[0].split('-')[1]) - 1];
     if (bucket.length === 1) {
       const [y, m, dd] = bucket[0].split('-').map(Number);
       return new Date(y, m - 1, dd).toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
