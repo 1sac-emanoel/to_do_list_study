@@ -1,7 +1,8 @@
-"""Armazenamento (SQLite) e mesclagem do estado entre dispositivos.
+"""Armazenamento (SQLite ou Postgres) e mesclagem do estado entre dispositivos.
 
 O app funciona 100% offline: cada aparelho guarda o próprio estado. Quando há
-um servidor por perto (PC), os aparelhos *mesclam* seus dados com o dele:
+um servidor por perto (ou hospedado), os aparelhos *mesclam* seus dados com o
+dele, sempre dentro da conta de uma pessoa (ver ``accounts``/``sessions``):
 
 * sessões de estudo: união por ``id`` (nunca se perde um estudo);
 * tarefas: vence a versão com ``updatedAt`` maior (exclusão = ``deleted``);
@@ -9,9 +10,15 @@ um servidor por perto (PC), os aparelhos *mesclam* seus dados com o dele:
 
 O cronômetro (``timer``) e as configurações de sincronização ficam só no
 aparelho e nunca chegam aqui.
+
+O banco é escolhido pela própria string de conexão: ``postgres://...`` ou
+``postgresql://...`` usa Postgres (via ``psycopg``, para hospedagem
+multiusuário); qualquer outro caminho usa SQLite (uso local/testes).
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import re
 import secrets
@@ -277,52 +284,168 @@ def _week(value) -> str:
     return day
 
 
+# ---------------------------------------------------------------- contas (login por memberId + senha)
+class AuthError(Exception):
+    """Erro de cadastro/login; ``status`` é o código HTTP sugerido."""
+
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+MEMBER_ID_RE = re.compile(r"^[a-zA-Z0-9_.-]{3,40}$")
+MIN_PASSWORD = 8
+PBKDF2_ITERS = 260_000
+
+
+def clean_member_id(value) -> str:
+    mid = _str(value, 40).strip()
+    if not MEMBER_ID_RE.match(mid):
+        raise AuthError(422, "Usuário deve ter 3–40 letras, números, '.', '_' ou '-' (sem espaço)")
+    return mid
+
+
+def _check_password(password) -> str:
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD:
+        raise AuthError(422, f"Senha deve ter pelo menos {MIN_PASSWORD} caracteres")
+    return password
+
+
+def _hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), PBKDF2_ITERS)
+    return f"pbkdf2${PBKDF2_ITERS}${salt}${dk.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    try:
+        _algo, iters, salt, hex_hash = stored.split("$")
+        dk = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), bytes.fromhex(salt), int(iters))
+        return hmac.compare_digest(dk.hex(), hex_hash)
+    except Exception:
+        return False
+
+
+def _token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 class Store:
-    """Guarda o estado mesclado em um único arquivo SQLite."""
+    """Guarda o estado de cada conta (SQLite local ou Postgres hospedado)."""
 
     def __init__(self, path: str | Path):
         self.path = str(path)
-        if self.path != ":memory:":
-            Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.is_pg = self.path.startswith("postgres://") or self.path.startswith("postgresql://")
         self._lock = threading.Lock()
-        self._db = sqlite3.connect(self.path, check_same_thread=False)
-        self._db.execute(
-            "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        if self.is_pg:
+            import psycopg  # import tardio: só exigido quando de fato se usa Postgres
+
+            self._db = psycopg.connect(self.path)
+        else:
+            if self.path != ":memory:":
+                Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+            self._db = sqlite3.connect(self.path, check_same_thread=False)
+        self._exec(
+            "CREATE TABLE IF NOT EXISTS kv (member_id TEXT NOT NULL, key TEXT NOT NULL, "
+            "value TEXT NOT NULL, PRIMARY KEY (member_id, key))"
         )
-        self._db.execute(
+        self._exec(
+            "CREATE TABLE IF NOT EXISTS accounts (member_id TEXT PRIMARY KEY, "
+            "password_hash TEXT NOT NULL, created INTEGER NOT NULL)"
+        )
+        self._exec(
+            "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, "
+            "member_id TEXT NOT NULL, created INTEGER NOT NULL)"
+        )
+        self._exec(
             "CREATE TABLE IF NOT EXISTS groups (code TEXT PRIMARY KEY, name TEXT NOT NULL, "
             "goal_hours INTEGER NOT NULL, world TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'bridge', created INTEGER NOT NULL)"
         )
-        self._db.execute(
+        self._exec(
             "CREATE TABLE IF NOT EXISTS group_members (code TEXT NOT NULL, member_id TEXT NOT NULL, "
             "nickname TEXT NOT NULL, week TEXT NOT NULL DEFAULT '', week_sec INTEGER NOT NULL DEFAULT 0, "
             "updated INTEGER NOT NULL, PRIMARY KEY (code, member_id))"
         )
         self._db.commit()
 
-    def load(self) -> dict:
-        with self._lock:
-            return self._load()
+    def _exec(self, sql: str, params=()):
+        if self.is_pg:
+            sql = sql.replace("?", "%s")
+        cur = self._db.cursor()
+        cur.execute(sql, params)
+        return cur
 
-    def _load(self) -> dict:
-        row = self._db.execute("SELECT value FROM kv WHERE key = 'state'").fetchone()
+    def ping(self) -> None:
+        """Toca o banco (usado por /api/health para evitar hibernação do Postgres free)."""
+        with self._lock:
+            self._exec("SELECT 1").fetchone()
+
+    # ----- cadastro/login
+    def signup(self, member_id_raw, password_raw) -> dict:
+        mid = clean_member_id(member_id_raw)
+        password = _check_password(password_raw)
+        with self._lock:
+            if self._exec("SELECT 1 FROM accounts WHERE member_id = ?", (mid,)).fetchone():
+                raise AuthError(409, "Esse usuário já tem conta — faça login")
+            self._exec(
+                "INSERT INTO accounts (member_id, password_hash, created) VALUES (?, ?, ?)",
+                (mid, _hash_password(password), int(time.time())),
+            )
+            self._db.commit()
+            return self._new_session(mid)
+
+    def login(self, member_id_raw, password_raw) -> dict:
+        mid = clean_member_id(member_id_raw)
+        with self._lock:
+            row = self._exec("SELECT password_hash FROM accounts WHERE member_id = ?", (mid,)).fetchone()
+            if not row or not _verify_password(password_raw, row[0]):
+                raise AuthError(401, "Usuário ou senha incorretos")
+            return self._new_session(mid)
+
+    def _new_session(self, member_id: str) -> dict:
+        token = secrets.token_urlsafe(32)
+        self._exec(
+            "INSERT INTO sessions (token_hash, member_id, created) VALUES (?, ?, ?)",
+            (_token_hash(token), member_id, int(time.time())),
+        )
+        self._db.commit()
+        return {"token": token, "memberId": member_id}
+
+    def member_for_token(self, token: str | None) -> str | None:
+        if not token:
+            return None
+        with self._lock:
+            row = self._exec(
+                "SELECT member_id FROM sessions WHERE token_hash = ?", (_token_hash(token),)
+            ).fetchone()
+            return row[0] if row else None
+
+    def load(self, member_id: str) -> dict:
+        with self._lock:
+            return self._load(member_id)
+
+    def _load(self, member_id: str) -> dict:
+        row = self._exec(
+            "SELECT value FROM kv WHERE member_id = ? AND key = 'state'", (member_id,)
+        ).fetchone()
         return sanitize_state(json.loads(row[0])) if row else empty_state()
 
-    def merge(self, incoming_raw) -> dict:
+    def merge(self, member_id: str, incoming_raw) -> dict:
         incoming = sanitize_state(incoming_raw)
         with self._lock:
-            merged = merge_states(self._load(), incoming)
-            self._db.execute(
-                "INSERT INTO kv (key, value) VALUES ('state', ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                (json.dumps(merged, ensure_ascii=False),),
+            merged = merge_states(self._load(member_id), incoming)
+            self._exec(
+                "INSERT INTO kv (member_id, key, value) VALUES (?, 'state', ?) "
+                "ON CONFLICT(member_id, key) DO UPDATE SET value = excluded.value",
+                (member_id, json.dumps(merged, ensure_ascii=False)),
             )
             self._db.commit()
             return merged
 
     # ----- grupos: cada pessoa soma as horas da semana; juntas, cumprem a meta coletiva
     def _group_row(self, code: str):
-        row = self._db.execute(
+        row = self._exec(
             "SELECT code, name, goal_hours, world, created, kind FROM groups WHERE code = ?", (code,)
         ).fetchone()
         if not row:
@@ -331,7 +454,7 @@ class Store:
 
     def _snapshot(self, code: str, week: str | None) -> dict:
         _, name, goal, world, created, kind = self._group_row(code)
-        members = self._db.execute(
+        members = self._exec(
             "SELECT member_id, nickname, week, week_sec FROM group_members WHERE code = ? ORDER BY nickname COLLATE NOCASE",
             (code,),
         ).fetchall()
@@ -358,12 +481,12 @@ class Store:
         with self._lock:
             for _ in range(20):
                 code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
-                if not self._db.execute("SELECT 1 FROM groups WHERE code = ?", (code,)).fetchone():
+                if not self._exec("SELECT 1 FROM groups WHERE code = ?", (code,)).fetchone():
                     break
             else:  # praticamente impossível
                 raise GroupError(503, "Não foi possível gerar um código agora")
-            self._db.execute("INSERT INTO groups VALUES (?, ?, ?, ?, ?, ?)", (code, name, goal, world, kind, int(time.time())))
-            self._db.execute(
+            self._exec("INSERT INTO groups VALUES (?, ?, ?, ?, ?, ?)", (code, name, goal, world, kind, int(time.time())))
+            self._exec(
                 "INSERT INTO group_members VALUES (?, ?, ?, '', 0, ?)", (code, mid, nick, int(time.time()))
             )
             self._db.commit()
@@ -373,13 +496,13 @@ class Store:
         code, mid, nick = clean_code(code), _member_id(raw.get("memberId")), _nick(raw.get("nickname"))
         with self._lock:
             self._group_row(code)
-            known = self._db.execute(
+            known = self._exec(
                 "SELECT 1 FROM group_members WHERE code = ? AND member_id = ?", (code, mid)
             ).fetchone()
-            count = self._db.execute("SELECT COUNT(*) FROM group_members WHERE code = ?", (code,)).fetchone()[0]
+            count = self._exec("SELECT COUNT(*) FROM group_members WHERE code = ?", (code,)).fetchone()[0]
             if not known and count >= MAX_MEMBERS:
                 raise GroupError(409, f"Grupo cheio (máximo de {MAX_MEMBERS} pessoas)")
-            self._db.execute(
+            self._exec(
                 "INSERT INTO group_members VALUES (?, ?, ?, '', 0, ?) "
                 "ON CONFLICT(code, member_id) DO UPDATE SET nickname = excluded.nickname, updated = excluded.updated",
                 (code, mid, nick, int(time.time())),
@@ -393,7 +516,7 @@ class Store:
         sec = _int(raw.get("weekSec"), 0, WEEK_SEC_MAX, 0)
         with self._lock:
             self._group_row(code)
-            member = self._db.execute(
+            member = self._exec(
                 "SELECT week, week_sec FROM group_members WHERE code = ? AND member_id = ?", (code, mid)
             ).fetchone()
             if not member:
@@ -401,7 +524,7 @@ class Store:
             # na mesma semana o valor só cresce (uma sessão nunca "desfaz" horas de outro aparelho)
             if member[0] == week:
                 sec = max(sec, member[1])
-            self._db.execute(
+            self._exec(
                 "UPDATE group_members SET week = ?, week_sec = ?, updated = ? WHERE code = ? AND member_id = ?",
                 (week, sec, int(time.time()), code, mid),
             )
@@ -418,10 +541,10 @@ class Store:
         code, mid = clean_code(code), _member_id(raw.get("memberId"))
         with self._lock:
             self._group_row(code)
-            self._db.execute("DELETE FROM group_members WHERE code = ? AND member_id = ?", (code, mid))
-            left = self._db.execute("SELECT COUNT(*) FROM group_members WHERE code = ?", (code,)).fetchone()[0]
+            self._exec("DELETE FROM group_members WHERE code = ? AND member_id = ?", (code, mid))
+            left = self._exec("SELECT COUNT(*) FROM group_members WHERE code = ?", (code,)).fetchone()[0]
             if left == 0:  # grupo vazio some
-                self._db.execute("DELETE FROM groups WHERE code = ?", (code,))
+                self._exec("DELETE FROM groups WHERE code = ?", (code,))
             self._db.commit()
         return {"ok": True}
 

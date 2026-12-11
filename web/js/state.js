@@ -54,7 +54,7 @@ function defaults() {
     sessions: [],
     // Só deste aparelho (nunca sincroniza):
     timer: { status: 'idle', startedAt: 0, accMs: 0, sessionStart: 0, taskId: null, partId: null, themeId: null },
-    sync: { serverUrl: '', token: '', lastSync: 0 },
+    sync: { serverUrl: '', token: '', memberId: '', authToken: '', lastSync: 0 },
     local: { tutorialSeen: false, ambiente: '', groups: {}, adsToday: { date: '', count: 0 } },
   };
 }

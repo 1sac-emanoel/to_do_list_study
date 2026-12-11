@@ -28,18 +28,27 @@ function candidates() {
   return list;
 }
 
-async function request(base, path, { method = 'GET', body, timeout = 6000 } = {}) {
-  const token = getState().sync.token.trim();
+async function request(base, path, { method = 'GET', body, timeout = 6000, auth = true } = {}) {
+  const sync = getState().sync;
+  const token = sync.token.trim();
+  const authToken = sync.authToken.trim();
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   try {
     const res = await fetch(base + path, {
       method,
       signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', ...(token ? { 'X-Token': token } : {}) },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-Token': token } : {}),
+        ...(auth && authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
-    if (res.status === 401) throw Object.assign(new Error('Token inválido'), { code: 401, status: 401 });
+    if (res.status === 401) {
+      if (auth) setSyncSettings({ authToken: '' }); // sessão expirou/inválida: exige novo login
+      throw Object.assign(new Error('Faça login de novo'), { code: 401, status: 401 });
+    }
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.json()).detail; } catch { /* sem corpo */ }
@@ -62,12 +71,16 @@ export async function syncNow({ quiet = false } = {}) {
     if (!quiet) setStatus('idle', 'Nenhum servidor configurado');
     return false;
   }
+  if (!getState().sync.authToken.trim()) {
+    if (!quiet) setStatus('idle', 'Entre com usuário e senha para sincronizar');
+    return false;
+  }
   busy = true;
   if (!quiet) setStatus('busy', 'Sincronizando…');
   try {
     for (const base of bases) {
       try {
-        await request(base, '/api/health', { timeout: 2500 });
+        await request(base, '/api/health', { timeout: 2500, auth: false });
       } catch {
         continue; // tenta o próximo candidato
       }
@@ -91,7 +104,7 @@ export async function syncNow({ quiet = false } = {}) {
       : 'Nenhum servidor encontrado — usando só este aparelho');
     return false;
   } catch (err) {
-    setStatus('error', err.code === 401 ? 'Token incorreto' : 'Não foi possível sincronizar');
+    setStatus('error', err.code === 401 ? 'Sessão expirada — faça login de novo' : 'Não foi possível sincronizar');
     return false;
   } finally {
     busy = false;
@@ -100,6 +113,36 @@ export async function syncNow({ quiet = false } = {}) {
       scheduleSync(1500);
     }
   }
+}
+
+/**
+ * Cria conta ou entra numa já existente. Guarda o token de sessão (e o
+ * memberId) em `sync`; a partir daí `syncNow()` já consegue sincronizar.
+ * Erros: code 'noserver'/'offline', ou o status HTTP com a mensagem do servidor
+ * (422 = usuário/senha inválidos, 401 = convite errado, 409 = usuário já existe).
+ */
+async function authCall(path, memberId, password) {
+  const bases = candidates();
+  if (!bases.length) throw Object.assign(new Error('Configure o endereço do servidor antes'), { code: 'noserver' });
+  for (const base of bases) {
+    try {
+      await request(base, '/api/health', { timeout: 2500, auth: false });
+    } catch {
+      continue;
+    }
+    const info = await request(base, path, { method: 'POST', body: { memberId, password }, auth: false });
+    setSyncSettings({ memberId: info.memberId, authToken: info.token });
+    return info;
+  }
+  throw Object.assign(new Error('Servidor fora do ar'), { code: 'offline' });
+}
+
+export const signup = (memberId, password) => authCall('/api/auth/signup', memberId, password);
+export const login = (memberId, password) => authCall('/api/auth/login', memberId, password);
+
+export function logout() {
+  setSyncSettings({ authToken: '' });
+  setStatus('idle', 'Desconectado');
 }
 
 export function scheduleSync(delay = 4000) {

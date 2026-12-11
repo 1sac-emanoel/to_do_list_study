@@ -2,7 +2,7 @@
 import { h, toast } from '../dom.js';
 import { icon } from '../icons.js';
 import * as st from '../state.js';
-import { syncNow, testServer, getSyncStatus, onSyncStatus } from '../sync.js';
+import { syncNow, testServer, getSyncStatus, onSyncStatus, signup, login, logout } from '../sync.js';
 import { MODES, MODE_LABEL, getMode, setMode } from '../mode.js';
 import { applyTheme } from '../theme.js';
 import { playSting } from '../audio.js';
@@ -131,32 +131,62 @@ function syncCard() {
     autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false',
     onChange: (e) => st.setSyncSettings({ serverUrl: e.target.value.trim() }),
   });
-  const token = h('input', {
+  const invite = h('input', {
     class: 'input', type: 'password', placeholder: '(opcional)', value: sync.token, autocomplete: 'off',
     onChange: (e) => st.setSyncSettings({ token: e.target.value.trim() }),
   });
+  const logged = Boolean(sync.authToken);
+  const member = h('input', {
+    class: 'input', placeholder: 'seu-usuario', value: sync.memberId, autocomplete: 'username',
+    autocapitalize: 'off', spellcheck: 'false', disabled: logged,
+  });
+  const pass = h('input', {
+    class: 'input', type: 'password', placeholder: 'sua senha', autocomplete: 'current-password', disabled: logged,
+  });
+  const saveServer = () => st.setSyncSettings({ serverUrl: url.value.trim(), token: invite.value.trim() });
   return h('div', { class: 'card-body' },
-    h('p', { class: 'muted small' }, 'Opcional. Rode python run.py --lan no computador e use o mesmo endereço aqui no celular. Sem servidor, tudo continua funcionando só neste aparelho.'),
+    h('p', { class: 'muted small' }, 'Opcional. Aponte para o servidor hospedado (ou rode python run.py --lan no computador) e entre com seu usuário. Sem servidor, tudo continua funcionando só neste aparelho.'),
     h('label', { class: 'field' }, h('span', {}, 'Endereço do servidor'), url),
-    h('label', { class: 'field' }, h('span', {}, 'Token (se você definiu STUDYQUEST_TOKEN)'), token),
+    h('label', { class: 'field' }, h('span', {}, 'Código de convite (se o servidor pedir)'), invite),
+    logged
+      ? h('p', { class: 'muted small' }, `Conectado como `, h('strong', {}, sync.memberId), '.')
+      : h('div', {},
+          h('label', { class: 'field' }, h('span', {}, 'Usuário'), member),
+          h('label', { class: 'field' }, h('span', {}, 'Senha'), pass)),
     statusEl,
     h('div', { class: 'row gap' },
       h('button', {
         class: 'btn', onClick: async () => {
-          st.setSyncSettings({ serverUrl: url.value.trim(), token: token.value.trim() });
+          saveServer();
           try {
             const info = await testServer(url.value || location.origin);
-            toast(`Servidor ok (v${info.version})${info.auth ? ' · exige token' : ''}`);
+            toast(`Servidor ok (v${info.version})${info.signupInviteRequired ? ' · exige convite pra criar conta' : ''}`);
           } catch { toast('Não consegui falar com esse endereço.'); }
         },
       }, 'Testar'),
-      h('button', {
-        class: 'btn btn-primary grow', onClick: async () => {
-          st.setSyncSettings({ serverUrl: url.value.trim(), token: token.value.trim() });
-          const ok = await syncNow();
-          if (ok) toast('Tudo sincronizado!');
-        },
-      }, 'Sincronizar agora')));
+      logged
+        ? h('button', { class: 'btn grow', onClick: () => { logout(); } }, 'Sair da conta')
+        : h('button', {
+            class: 'btn', onClick: async () => {
+              saveServer();
+              try { await signup(member.value.trim(), pass.value); toast('Conta criada — já sincronizando.'); await syncNow(); }
+              catch (err) { toast(err.message || 'Não foi possível criar a conta.'); }
+            },
+          }, 'Criar conta'),
+      logged
+        ? h('button', {
+            class: 'btn btn-primary grow', onClick: async () => {
+              const ok = await syncNow();
+              if (ok) toast('Tudo sincronizado!');
+            },
+          }, 'Sincronizar agora')
+        : h('button', {
+            class: 'btn btn-primary grow', onClick: async () => {
+              saveServer();
+              try { await login(member.value.trim(), pass.value); toast('Login feito — já sincronizando.'); await syncNow(); }
+              catch (err) { toast(err.message || 'Não foi possível entrar.'); }
+            },
+          }, 'Entrar')));
 }
 
 function dataCard() {
