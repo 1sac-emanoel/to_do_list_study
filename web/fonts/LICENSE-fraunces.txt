@@ -1,0 +1,4 @@
+Fraunces — Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
+Licenciada sob a SIL Open Font License, Versão 1.1.
+Texto completo: http://scripts.sil.org/OFL
+Arquivos obtidos via npm (@fontsource/fraunces), subset latin, pesos 600 e 700.

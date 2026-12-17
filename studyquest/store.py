@@ -158,6 +158,20 @@ def _str_map(raw, max_entries) -> dict:
     return out
 
 
+def _pos_map(raw, max_entries) -> dict:
+    """{ itemId: {x, y} } com x/y em % (0 a 100) — onde cada móvel está no cômodo."""
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for k, v in raw.items():
+        if not (isinstance(k, str) and k and isinstance(v, dict)):
+            continue
+        out[k[:40]] = {"x": _int(v.get("x"), 0, 100, 50), "y": _int(v.get("y"), 0, 100, 50)}
+        if len(out) >= max_entries:
+            break
+    return out
+
+
 def clean_profile(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     equipped = raw.get("equipped") if isinstance(raw.get("equipped"), dict) else {}
@@ -187,6 +201,7 @@ def clean_profile(raw) -> dict:
         "ownedItems": _str_list(raw.get("ownedItems"), 40, 200),
         "ownedVariants": _str_list(raw.get("ownedVariants"), 60, 200),
         "activeVariants": _str_map(raw.get("activeVariants"), 200),
+        "itemPos": _pos_map(raw.get("itemPos"), 200),
         "ownedCast": _str_list(raw.get("ownedCast"), 60, 200),
         "surprisesUnlocked": _str_list(raw.get("surprisesUnlocked"), 40, 50),
         "updatedAt": _int(raw.get("updatedAt"), 0, 10**14),

@@ -47,6 +47,9 @@ function defaults() {
       ownedItems: [],
       ownedVariants: [],
       activeVariants: {},
+      // Onde cada item comprado está hoje dentro do seu cômodo: { [itemId]: { x, y } } em % (0 a 100),
+      // pra funcionar igual em qualquer tamanho de tela — nunca pixel fixo.
+      itemPos: {},
       ownedCast: [],
       surprisesUnlocked: [],
     },
@@ -93,6 +96,12 @@ export function normalizeProfile(raw) {
   p.surprisesUnlocked = strList(p.surprisesUnlocked, 50);
   p.activeVariants = p.activeVariants && typeof p.activeVariants === 'object' && !Array.isArray(p.activeVariants)
     ? Object.fromEntries(Object.entries(p.activeVariants).filter(([k, v]) => typeof k === 'string' && typeof v === 'string').slice(0, 200))
+    : {};
+  p.itemPos = p.itemPos && typeof p.itemPos === 'object' && !Array.isArray(p.itemPos)
+    ? Object.fromEntries(Object.entries(p.itemPos)
+      .filter(([k, v]) => typeof k === 'string' && v && typeof v === 'object')
+      .map(([k, v]) => [k, { x: num(v.x, 4, 96, 50), y: num(v.y, 4, 92, 50) }])
+      .slice(0, 200))
     : {};
   return p;
 }
@@ -273,6 +282,21 @@ export function buyVariant(itemId, variantId, priceDelta) {
 export function setActiveVariant(itemId, variantId) {
   if (!ownsVariant(itemId, variantId)) return;
   commit((s) => { s.profile.activeVariants = { ...s.profile.activeVariants, [itemId]: variantId }; });
+}
+
+/** Onde o item está no cômodo (% de 0 a 100). Sem posição salva, espalha os itens numa grade. */
+export function itemPosition(itemId, fallbackIndex = 0) {
+  const saved = state.profile.itemPos[itemId];
+  if (saved) return saved;
+  const col = fallbackIndex % 3;
+  const row = Math.floor(fallbackIndex / 3);
+  return { x: 22 + col * 28, y: 30 + row * 26 };
+}
+
+/** Move um item pra uma nova posição (% de 0 a 100, já contida dentro do cômodo). */
+export function setItemPosition(itemId, x, y) {
+  const clamped = { x: Math.max(4, Math.min(96, Math.round(x))), y: Math.max(4, Math.min(92, Math.round(y))) };
+  commit((s) => { s.profile.itemPos = { ...s.profile.itemPos, [itemId]: clamped }; });
 }
 
 /** Compra um personagem do mundo literário para morar na casa. */

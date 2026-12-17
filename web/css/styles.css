@@ -27,14 +27,19 @@ html[data-mode="escuro"] {
 html { color-scheme: light; }
 html[data-mode="escuro"] { color-scheme: dark; }
 
-/* fonte de destaque (títulos, níveis, navegação): dá ao app uma cara de jogo, distinta do texto corrido.
-   Arquivo próprio (sem CDN) para funcionar offline — Press Start 2P, licença OFL-1.1 (ver web/fonts/). */
+/* fonte de destaque (títulos, níveis, navegação): dá ao app uma cara de livro ilustrado, não de jogo 8-bit.
+   Arquivo próprio (sem CDN) para funcionar offline — Fraunces, licença OFL-1.1 (ver web/fonts/). */
 @font-face {
   font-family: 'SQ Display';
-  src: url('../fonts/press-start-2p.woff2') format('woff2');
-  font-weight: 400; font-style: normal; font-display: swap;
+  src: url('../fonts/fraunces-600.woff2') format('woff2');
+  font-weight: 600; font-style: normal; font-display: swap;
 }
-:root { --font-display: 'SQ Display', ui-rounded, system-ui, sans-serif; }
+@font-face {
+  font-family: 'SQ Display';
+  src: url('../fonts/fraunces-700.woff2') format('woff2');
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+:root { --font-display: 'SQ Display', Georgia, 'Times New Roman', serif; }
 
 /* ------------------------------------------------------------ base */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -596,6 +601,52 @@ html[data-world="mosqueteiros"] .ring-center { padding: 0 22cqi; }
 .tut-dot.on::after { background: var(--primary); transform: scale(1.2); }
 .tut-stage.paused .tut-hero { will-change: auto; }
 @media (max-width: 380px) { .world-grid { grid-template-columns: 1fr; } .ambiente-thumb { width: 96px; } }
+
+/* ------------------------------------------------------- casa em corte e cômodo em tela cheia */
+.house-card { padding: 10px; }
+.house-cutaway { position: relative; border-radius: 14px; overflow: hidden; line-height: 0; background: var(--surface-2); }
+.house-cutaway img { width: 100%; height: auto; display: block; }
+.house-hotspot {
+  position: absolute; display: flex; align-items: flex-start; justify-content: flex-start; padding: 6px;
+  border-radius: 10px; border: 2px dashed rgba(255, 255, 255, 0.55); background: rgba(30, 10, 70, 0.06);
+  transition: background 0.15s, border-color 0.15s;
+}
+.house-hotspot:hover, .house-hotspot:focus-visible { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.9); }
+.house-hotspot-tag {
+  display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 0.78rem; color: #fff;
+  background: rgba(30, 10, 70, 0.65); backdrop-filter: blur(2px); padding: 4px 10px; border-radius: 99px;
+}
+.house-hotspot-tag b { font-weight: 800; opacity: 0.85; }
+
+/* O cômodo aberto vira a tela inteira: o main.js desliga topo e abas via body.room-fullscreen. */
+body.room-fullscreen .topbar, body.room-fullscreen .tabbar { display: none; }
+body.room-fullscreen #view { padding: 0; gap: 0; }
+.room-stage { display: flex; flex-direction: column; height: 100dvh; }
+.room-topbar {
+  display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  background: var(--surface); border-bottom: 1px solid var(--line); flex: none;
+}
+.room-title { flex: 1; font-size: 1.05rem; text-align: center; }
+.room-surface {
+  position: relative; flex: 1; min-height: 0; background-color: var(--surface-2); background-size: cover;
+  background-position: center; touch-action: none; overflow: hidden;
+}
+.room-item {
+  position: absolute; transform: translate(-50%, -50%); cursor: grab; padding: 4px; border-radius: 12px;
+  border: 2px solid transparent; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.room-item:focus-visible { border-color: var(--primary); background: rgba(255, 255, 255, 0.35); }
+.room-item.dragging { cursor: grabbing; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.35)); z-index: 5; }
+.room-dock {
+  flex: none; display: flex; flex-direction: column; gap: 10px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--line);
+}
+.room-dock-progress { display: flex; align-items: center; gap: 10px; }
+.room-dock-progress .bar { flex: 1; }
+.room-dock-progress .small { white-space: nowrap; color: var(--muted); }
+.shop-sheet { display: flex; flex-direction: column; gap: 10px; }
+.cast-banner { border-radius: 14px; overflow: hidden; line-height: 0; }
+.cast-banner img { width: 100%; height: auto; display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

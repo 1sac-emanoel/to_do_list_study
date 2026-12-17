@@ -22,9 +22,10 @@ export function avatarEl(size = 64) {
       h('img', { class: 'pix avatar-img', src: bustURL(world.hero, profile.avatar), width: w, height: Math.round((w * 22) / 24), alt: '', draggable: 'false' })));
 }
 
-/** Miniatura isométrica de um item de ambiente. */
-export function itemVisual(ambienteId, itemId, size = 48) {
-  return h('span', { class: 'reward-visual', 'aria-hidden': 'true' }, itemIcon(ambienteId, itemId, st.world(), { size, dark: isDark() }));
+/** Miniatura isométrica de um item de ambiente. Sem `variant`, usa o visual ativo salvo (ver state.js). */
+export function itemVisual(ambienteId, itemId, size = 48, variant) {
+  const v = variant || st.activeVariant(itemId);
+  return h('span', { class: 'reward-visual', 'aria-hidden': 'true' }, itemIcon(ambienteId, itemId, st.world(), { size, dark: isDark(), variant: v }));
 }
 
 /** "80 moedas" para o rótulo de preço de um item do cômodo. */

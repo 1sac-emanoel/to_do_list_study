@@ -20,13 +20,18 @@ import { openOnboarding } from './views/onboarding.js';
 const ROUTES = { inicio: home, tarefas: tasks, trilha: trail, progresso: progress, perfil: profile, ambiente, grupo: group };
 
 let shown = null;
+let shownFull = null;
 let lastDay = null;
 let wakeLock = null;
 
+// Uma rota pode ter um parâmetro extra depois de outra barra (ex. #/ambiente/quarto abre
+// o cômodo "quarto" em tela cheia dentro da própria tela de ambiente).
+const hashParts = () => location.hash.replace(/^#\//, '').split('/');
 const routeName = () => {
-  const name = location.hash.replace(/^#\//, '');
+  const [name] = hashParts();
   return ROUTES[name] ? name : 'inicio';
 };
+const routeParam = () => hashParts()[1] || null;
 
 // ---------------------------------------------------------------- aparência
 let heroKey = '';
@@ -70,12 +75,18 @@ function applyAppearance() {
 // ---------------------------------------------------------------- desenho
 function render() {
   const name = routeName();
-  const entering = name !== shown;
+  const param = routeParam();
+  const fullKey = `${name}/${param || ''}`;
+  const entering = fullKey !== shownFull;
   const view = document.getElementById('view');
   const y = window.scrollY;
   clear(view);
   shown = name;
-  ROUTES[name].render(view, { entering });
+  shownFull = fullKey;
+  // Um cômodo aberto (#/ambiente/<id>) vira tela cheia: esconde topo e abas, sem precisar
+  // que cada tela se lembre de desligar isso — todo render() decide de novo, a partir da rota atual.
+  document.body.classList.toggle('room-fullscreen', name === 'ambiente' && !!param);
+  ROUTES[name].render(view, { entering, param });
   applyAppearance();
   if (entering && name !== 'trilha') window.scrollTo(0, 0);
   else if (!entering) window.scrollTo(0, y);
