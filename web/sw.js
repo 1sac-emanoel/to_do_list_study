@@ -1,6 +1,6 @@
 // Service worker: guarda os arquivos do app para abrir sem internet.
 // Dados do estudo ficam no aparelho (localStorage); a API nunca é guardada em cache.
-const CACHE = 'studyquest-v7';
+const CACHE = 'studyquest-v8';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'rules.json', 'css/styles.css',
   'fonts/fraunces-600.woff2', 'fonts/fraunces-700.woff2',
@@ -13,6 +13,7 @@ const FILES = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   'icons/painted/trio-sherwood.jpg', 'icons/painted/house-cutaway.jpg',
   'icons/painted/room-quarto.jpg', 'icons/painted/room-biblioteca.jpg', 'icons/painted/room-observatorio.jpg',
+  'icons/painted/forest-sherwood-1.jpg', 'icons/painted/forest-sherwood-2.jpg',
 ];
 
 self.addEventListener('install', (event) => {

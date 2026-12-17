@@ -12,6 +12,71 @@ import { npcsForZone } from '../worlds.js';
 import { bar, companionImg } from './parts.js';
 import { coinPill } from './ambiente.js';
 
+// ------------------------------------------------------------------ cenários pintados (Stylized
+// Environment Art) — por enquanto só a zona "floresta" do mundo Sherwood tem essa arte; o resto
+// continua com a pintura em pixel art de sempre (ver sceneCanvas, logo abaixo). À medida que a
+// pessoa rola a tela dentro da zona, a primeira floresta dá um leve zoom e se funde na segunda,
+// dando a sensação de avançar mata adentro — ver updatePaintedScroll.
+const PAINTED_ZONE_ART = {
+  sherwood: { floresta: ['icons/painted/forest-sherwood-1.jpg', 'icons/painted/forest-sherwood-2.jpg'] },
+};
+
+function paintedZoneEl(images, box) {
+  const el = h('div', {
+    class: 'painted-zone', 'aria-hidden': 'true',
+    style: { top: pct(box.top, G.HEIGHT), height: pct(box.height, G.HEIGHT) },
+  }, ...images.map((src, i) => h('img', {
+    class: 'pz-layer', src, alt: '', draggable: 'false',
+    style: { opacity: i === 0 ? 1 : 0 },
+  })));
+  return el;
+}
+
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Lê o quanto já se rolou por dentro de cada zona pintada (0 a 1) e funde/aproxima as camadas.
+ * Sem matchMedia reduzido: fica parado na primeira cena, sem o efeito de zoom. */
+function updatePaintedScroll(zoneEls) {
+  const vh = window.innerHeight || 1;
+  for (const el of zoneEls) {
+    const rect = el.getBoundingClientRect();
+    // t vai de 0 (zona entrando pela base da tela) a 1 (zona passando pelo topo). A zona "floresta"
+    // fica no fim do documento (é a primeira do mapa) e por isso nem sempre tem espaço de rolagem
+    // depois dela pra completar o trajeto inteiro — por isso a troca entre as duas florestas
+    // acontece logo na primeira metade de t, bem antes do teto que der pra alcançar.
+    const t = Math.max(0, Math.min(1, (vh - rect.top) / (vh + rect.height)));
+    const layers = el.querySelectorAll('.pz-layer');
+    layers.forEach((layer, i) => {
+      if (i === 0) {
+        layer.style.opacity = t < 0.22 ? '1' : `${Math.max(0, 1 - (t - 0.22) / 0.28)}`;
+        layer.style.transform = `scale(${(1 + Math.min(t, 0.5) * 0.32).toFixed(3)})`;
+      } else {
+        const local = Math.max(0, (t - 0.12) / 0.28);
+        layer.style.opacity = `${Math.min(1, local)}`;
+        layer.style.transform = `scale(${(1 + Math.min(local, 1) * 0.16).toFixed(3)})`;
+      }
+    });
+  }
+}
+
+let scrollHandler = null;
+let paintedZoneEls = [];
+function setupPaintedScroll(zoneEls) {
+  paintedZoneEls = zoneEls;
+  if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
+  if (!zoneEls.length || reducedMotion()) return;
+  let ticking = false;
+  scrollHandler = () => {
+    // se a tela mudou (saiu da trilha), os elementos somem do documento: desliga sozinho.
+    if (!paintedZoneEls[0]?.isConnected) { window.removeEventListener('scroll', scrollHandler); return; }
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { updatePaintedScroll(paintedZoneEls); ticking = false; });
+  };
+  window.addEventListener('scroll', scrollHandler, { passive: true });
+  updatePaintedScroll(zoneEls);
+}
+
 // ------------------------------------------------------------------ cenários (com cache)
 const sceneCache = new Map();
 let samplesCache = null;
@@ -189,8 +254,16 @@ export function render(root, ctx = {}) {
 
   // ----- cenários, um por região
   const trail = h('div', { class: 'trail', style: { aspectRatio: `${G.W} / ${G.HEIGHT}` } });
+  const paintedZoneEls = [];
   for (let z = 0; z < G.ZONES; z++) {
     const box = G.zoneBox(z);
+    const painted = PAINTED_ZONE_ART[world.id]?.[zones[z].id];
+    if (painted) {
+      const el = paintedZoneEl(painted, box);
+      paintedZoneEls.push(el);
+      trail.append(el);
+      continue;
+    }
     const c = sceneCanvas(zones, z, fogFor(z, curZone), dark, n, world);
     c.style.top = pct(box.top, G.HEIGHT);
     c.style.height = pct(box.height, G.HEIGHT);
@@ -281,4 +354,5 @@ export function render(root, ctx = {}) {
 
   root.append(head, trail);
   if (ctx.entering) requestAnimationFrame(() => scrollToCurrent(false));
+  setupPaintedScroll(paintedZoneEls);
 }
